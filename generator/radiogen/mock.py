@@ -34,3 +34,8 @@ def evergreen_lines(station: dict) -> EvergreenLines:
 
 def daily_lines(station: dict) -> DailyLines:
     return DailyLines(news=["News bit."], portfolio=["Portfolio bit."], ads=["Buy Glorp."])
+
+
+def quip_lines(station: dict) -> "QuipLines":
+    from .writer import QuipLines
+    return QuipLines(quips=["Quip one.", "Quip two."])

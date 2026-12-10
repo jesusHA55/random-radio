@@ -5,15 +5,18 @@
 
 language: en
 
+# The whole playlist always plays. Playlists over `threshold` songs get their own intros/outros for a
+# fixed set of `max` songs only; the rest get the host's general quips instead.
+song_lines:
+  threshold: 60
+  max: 50
+
 stations:
   # enabled: false  -> station is skipped by the build (and not shown in the app)
-  # max_tracks / rotate_days -> at most N songs on air, a random sample that changes every N days
 
   - id: capital
     name: "Capital Gains Radio"
     playlist_id: "63nJtfIfdi0CJBOV3SVnSF"   # Radio test playlist: Gran Turismo Lounge x Japanese city pop
-    max_tracks: 40
-    rotate_days: 7
     host:
       name: "Rupert Fairweather"
       voice_id: "JBFqnCBsd6RMkjVDRZzb"     # ElevenLabs "George": middle-aged British, warm storyteller
@@ -43,8 +46,6 @@ stations:
   - id: mercenary
     name: "Liberty Contract Radio 1776 AM"
     playlist_id: "1v9jE0dX5EFOGNrY9xCanv"  # Mercenary Music
-    max_tracks: 40
-    rotate_days: 7
     host:
       name: "Colonel Buck Hardesty (Ret.)"
       voice_engine: local                  # 100% Kokoro: free
@@ -69,8 +70,6 @@ stations:
   - id: zero
     name: "Station Zero"
     playlist_id: "7IskHafMGdvUAxXcHS9dlH"  # "..." (noir jazz)
-    max_tracks: 40
-    rotate_days: 7
     host:
       name: "Vesna"
       voice_engine: local
@@ -99,8 +98,6 @@ stations:
   - id: newwest
     name: "New West 97.3"
     playlist_id: "1xt9l7IjdBSfmRQBth6eKX"  # New West Radio (rap, trap, hip hop)
-    max_tracks: 40
-    rotate_days: 7
     host:
       name: "Big Reg"
       voice_engine: local
@@ -125,8 +122,6 @@ stations:
   - id: frank
     name: "KFRANK: Installation Nineteen Lounge"
     playlist_id: "3bG6XxiBrZbyPtraKJHlva"  # Frank (Sinatra, Prima, Dean Martin...)
-    max_tracks: 40
-    rotate_days: 7
     host:
       name: "C.H.A.R.L.E.S."
       voice_engine: local
@@ -172,5 +167,6 @@ daily_counts:
   news: 3          # rewritten daily
   portfolio: 3     # rewritten daily
   ads: 2           # rewritten daily
+  quips: 20        # general between-song quips, written once (only for playlists over song_lines.threshold)
   idents: 4        # written once per host persona
   time_of_day: 3   # written once per host persona, per slot: morning, afternoon, evening, night

@@ -4,7 +4,7 @@ What gets written when (to keep text-to-speech costs down):
   - per-song intros/outros: once per song, cached
   - station IDs + time-of-day greetings ("evergreen"): once per host persona, cached
   - news, portfolio and ads: every day
-Each station plays at most `max_tracks` songs, a random sample that rotates every `rotate_days` days.
+The whole playlist plays; big playlists get song-specific lines for a fixed subset (see song_lines).
 Changing a host's persona invalidates that station's cached lines.
 
 Voices (config `tts`): lines voiced once (songs, IDs, greetings) use ElevenLabs; the daily segments use
@@ -81,12 +81,16 @@ def persona_key(station: dict, language: str) -> str:
     return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
 
-def pick_tracks(tracks: list, station: dict, today: dt.date) -> list:
-    limit = station.get("max_tracks", 40)
-    if len(tracks) <= limit:
+def lined_tracks(tracks: list, station: dict, scripted: dict, rule: dict) -> list:
+    """Songs that get their own intros/outros. Small playlists: all of them. Big ones (over
+    rule.threshold): a fixed set of rule.max, keeping songs already scripted so nothing is rewritten."""
+    if len(tracks) <= rule.get("threshold", 60):
         return tracks
-    period = today.toordinal() // station.get("rotate_days", 7)
-    return random.Random(f"{station['id']}-{period}").sample(tracks, limit)
+    limit = rule.get("max", 50)
+    keep = [t for t in tracks if t.id in scripted][:limit]
+    rest = [t for t in tracks if t.id not in scripted]
+    rng = random.Random(f"{station['id']}-lines")
+    return keep + rng.sample(rest, min(len(rest), limit - len(keep)))
 
 
 def main() -> None:
@@ -132,13 +136,15 @@ def main() -> None:
         if not st_cache or st_cache.get("persona") != key:
             if st_cache:
                 print("  host persona changed: rewriting all of this station's lines")
-            st_cache = cache[sid] = {"persona": key, "tracks": {}, "evergreen": None}
+            st_cache = cache[sid] = {"persona": key, "tracks": {}, "evergreen": None, "quips": None}
 
         all_tracks = backend.playlist_tracks(station) if args.mock else spotify.playlist_tracks(station["playlist_id"])
-        tracks = pick_tracks(all_tracks, station, today)
-        print(f"  {len(all_tracks)} tracks in playlist, {len(tracks)} on air this rotation")
+        rule = cfg.get("song_lines", {})
+        lined = lined_tracks(all_tracks, station, st_cache["tracks"], rule)
+        big = len(lined) < len(all_tracks)
+        print(f"  {len(all_tracks)} tracks in playlist, {len(lined)} with their own intros/outros")
 
-        new = [t for t in tracks if t.id not in st_cache["tracks"]]
+        new = [t for t in lined if t.id not in st_cache["tracks"]]
         for i in range(0, len(new), BATCH):
             chunk = new[i : i + BATCH]
             print(f"  writing lines for new tracks {i + 1}-{i + len(chunk)} of {len(new)}")
@@ -154,6 +160,15 @@ def main() -> None:
                 st_cache["evergreen"] = ev.model_dump()
                 save_cache()
 
+        if big and not st_cache.get("quips"):
+            print("  writing general quips (once)")
+            artists = list(dict.fromkeys(a.strip() for t in all_tracks for a in t.artists.split(",")))
+            q = (backend.quip_lines(station) if args.mock
+                 else writer.quip_lines(station, language, counts.get("quips", 20), artists))
+            if q:
+                st_cache["quips"] = q.quips
+                save_cache()
+
         print("  writing today's news / portfolio / ads")
         daily = (
             backend.daily_lines(station) if args.mock
@@ -161,8 +176,10 @@ def main() -> None:
         )
 
         out_tracks = []
-        for t in tracks:
-            c = st_cache["tracks"].get(t.id, {"intros": [], "outros": []})
+        lined_ids = {t.id for t in lined}
+        for t in all_tracks:  # the whole playlist plays; only "lined" songs have their own intros/outros
+            c = st_cache["tracks"].get(t.id) if t.id in lined_ids else None
+            c = c or {"intros": [], "outros": []}
             out_tracks.append({
                 "uri": t.uri, "name": t.name, "artists": t.artists, "duration_ms": t.duration_ms,
                 "intros": [clip(x, voice) for x in c["intros"]],
@@ -170,6 +187,8 @@ def main() -> None:
             })
         ev = st_cache["evergreen"] or {}
         pools = {p: [clip(x, voice) for x in ev.get(p, [])] for p in EVERGREEN}
+        if big:
+            pools["quips"] = [clip(x, voice) for x in st_cache.get("quips") or []]
         pools |= {p: [clip(x, voices[p]) for x in (getattr(daily, p) if daily else [])] for p in DAILY}
         stations_out.append(
             {"id": sid, "name": station["name"], "host": station["host"]["name"], "tracks": out_tracks, "pools": pools}
@@ -177,7 +196,7 @@ def main() -> None:
         # priority decides what ElevenLabs voices first when credits are short: IDs/greetings, then songs
         for pool, clips in pools.items():
             for c in clips:
-                needed[c["file"]] = (c["text"], voices[pool] if pool in DAILY else voice, 0 if pool in EVERGREEN else 2)
+                needed[c["file"]] = (c["text"], voices[pool] if pool in DAILY else voice, 0 if pool in EVERGREEN + ["quips"] else 2)
         for t in out_tracks:
             for c in t["intros"] + t["outros"]:
                 needed[c["file"]] = (c["text"], voice, 1)

@@ -46,6 +46,12 @@ class EvergreenLines(BaseModel):
     night: list[str]
 
 
+class QuipLines(BaseModel):
+    """General between-song banter for playlists too big to script song by song."""
+    model_config = ConfigDict(extra="forbid")
+    quips: list[str]
+
+
 class DailyLines(BaseModel):
     """Rewritten every day: these react to what happened."""
     model_config = ConfigDict(extra="forbid")
@@ -126,6 +132,17 @@ def evergreen_lines(station: dict, language: str, counts: dict) -> EvergreenLine
         f"- morning/afternoon/evening/night: {counts['time_of_day']} each, greeting listeners at that time of day.",
     ])
     return _call(_system(station, language), prompt, EvergreenLines)
+
+
+def quip_lines(station: dict, language: str, count: int, sample_artists: list[str]) -> QuipLines | None:
+    prompt = "\n".join([
+        f"Write {count} general quips this host says between songs. They play before ANY song in a big playlist, "
+        "so never name a specific song or artist and never say what is coming next. Make them the heart of the "
+        "show: opinions, running gags, rants, tiny stories, observations, callbacks to the host's world and life. "
+        "Vary length and mood; reusable for weeks, so no dates or current events.",
+        "For flavour only, the playlist includes artists like: " + ", ".join(sample_artists[:25]),
+    ])
+    return _call(_system(station, language), prompt, QuipLines)
 
 
 def _daily_system(station: dict, language: str) -> str:

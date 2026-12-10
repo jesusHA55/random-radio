@@ -91,7 +91,12 @@ class StationEngine(
             if (deckPos >= deck.size) { deck = st.tracks.shuffled(); deckPos = 0 }
             val track = deck[deckPos++]
 
-            if (Random.nextFloat() < 0.6f) playClip(st, pick(track.intros), "Up next: ${track.name}")
+            if (track.intros.isNotEmpty()) {
+                if (Random.nextFloat() < 0.6f) playClip(st, pick(track.intros), "Up next: ${track.name}")
+            } else if (Random.nextFloat() < 0.5f) {
+                // Big playlists: most songs have no lines of their own, so the host just riffs.
+                playClip(st, pick(st.pools["quips"]), "On the mic")
+            }
             playSong(st, track)
             if (Random.nextFloat() < 0.5f) playClip(st, pick(track.outros), "That was ${track.name}")
 
@@ -106,13 +111,14 @@ class StationEngine(
     private suspend fun playBreak(st: Station) {
         if (Random.nextFloat() < 0.5f) playClip(st, pick(st.pools["idents"]), "Station ID")
         val options = buildList {
-            add("ads" to 30); add("news" to 25); add("portfolio" to 25); add(timeSlot() to 20)
+            add("ads" to 30); add("news" to 25); add("portfolio" to 25); add(timeSlot() to 20); add("quips" to 15)
         }.filter { (pool, _) -> !st.pools[pool].isNullOrEmpty() }
         if (options.isEmpty()) return
         repeat(if (Random.nextFloat() < 0.3f) 2 else 1) {
             val pool = weighted(options)
             val label = when (pool) {
-                "ads" -> "Commercial break"; "news" -> "The news"; "portfolio" -> "Market update"; else -> "Talk"
+                "ads" -> "Commercial break"; "news" -> "The news"; "portfolio" -> "Market update"
+                "quips" -> "On the mic"; else -> "Talk"
             }
             playClip(st, pick(st.pools[pool]), label)
         }
