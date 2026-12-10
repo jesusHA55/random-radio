@@ -6,6 +6,10 @@ on:
     paths: ["android/**", ".github/workflows/android-apk.yml"]
   workflow_dispatch:
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -51,6 +55,14 @@ jobs:
             grep -E "^e: |What went wrong|error:" build.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
+
+      - name: Report signing fingerprint
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          SHA1=$("$BT/apksigner" verify --print-certs "$APK" | grep -m1 "SHA-1 digest" | awk '{print toupper($NF)}' | sed 's/../&:/g; s/:$//')
+          if [ -f android/app/radio.keystore ]; then KEY="your radio.keystore"; else KEY="a THROWAWAY debug key (secrets missing)"; fi
+          echo "::notice title=APK signing SHA-1::$SHA1, signed with $KEY. It must match the SHA-1 in the Spotify dashboard."
 
       - uses: actions/upload-artifact@v5
         with:
