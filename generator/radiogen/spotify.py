@@ -75,61 +75,68 @@ def playlist_tracks(playlist_id: str) -> list[Track]:
     return tracks
 
 
+_PENDING = Path(__file__).resolve().parent.parent / "cache" / "spotify_login_pending.json"
+
+
 def login_main() -> None:
-    """Run once. Prints a link; you approve in any browser, paste back the address it lands on,
-    and the refresh token is written into .env for you. Works over plain SSH (no tunnel needed)."""
+    """One-time Spotify login, in two steps that don't need an open terminal in between:
+
+      radiogen-spotify-login              prints a link (and remembers this attempt on disk)
+      radiogen-spotify-login '<address>'  finishes it: pass the address the browser landed on
+
+    The refresh token is written into .env; it is never printed.
+    """
+    import json
+    import sys
+
     env_path = Path(__file__).resolve().parent.parent / ".env"
     load_dotenv(env_path)
     client_id = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
     if not client_id:
         raise SystemExit(f"Set SPOTIFY_CLIENT_ID in {env_path} first.")
-    verifier = secrets.token_urlsafe(64)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    state = secrets.token_urlsafe(16)
-    params = {
-        "client_id": client_id,
-        "response_type": "code",
-        "redirect_uri": REDIRECT_URI,
-        "scope": SCOPES,
-        "code_challenge_method": "S256",
-        "code_challenge": challenge,
-        "state": state,
-    }
-    url = "https://accounts.spotify.com/authorize?" + urllib.parse.urlencode(params)
-    print(
-        "\n1. Open this link in a browser on your computer (copy all of it, it's one long line):\n\n"
-        f"{url}\n\n"
-        "2. Log in to Spotify and click Agree.\n"
-        "3. The browser then shows an error page like \"This site can't be reached\". That's expected.\n"
-        "   Copy the FULL address from the address bar (it starts with http://127.0.0.1:8888/callback?code=)\n"
-    )
-    while True:
-        pasted = input("4. Paste that address here and press Enter: ").strip()
-        q = urllib.parse.parse_qs(urllib.parse.urlparse(pasted).query)
-        if "error" in q:
-            raise SystemExit(f"Spotify returned an error: {q['error'][0]}")
-        if q.get("state", [""])[0] != state or "code" not in q:
-            print("   That doesn't look like the right address (missing code, or it's from an older attempt). Try again.")
-            continue
-        break
+
+    if len(sys.argv) < 2:
+        verifier = secrets.token_urlsafe(64)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        state = secrets.token_urlsafe(16)
+        _PENDING.parent.mkdir(exist_ok=True)
+        _PENDING.write_text(json.dumps({"verifier": verifier, "state": state}))
+        _PENDING.chmod(0o600)
+        params = {
+            "client_id": client_id, "response_type": "code", "redirect_uri": REDIRECT_URI, "scope": SCOPES,
+            "code_challenge_method": "S256", "code_challenge": challenge, "state": state,
+        }
+        print("Open this link, log in and click Agree:\n")
+        print("https://accounts.spotify.com/authorize?" + urllib.parse.urlencode(params))
+        print("\nThe browser then shows an error page at 127.0.0.1:8888 (expected). Copy that full address and run:")
+        print("  radiogen-spotify-login '<the address>'")
+        return
+
+    if not _PENDING.exists():
+        raise SystemExit("No login in progress: run radiogen-spotify-login without arguments first.")
+    pending = json.loads(_PENDING.read_text())
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1].strip()).query)
+    if "error" in q:
+        raise SystemExit(f"Spotify returned an error: {q['error'][0]}")
+    if q.get("state", [""])[0] != pending["state"] or "code" not in q:
+        raise SystemExit("That address doesn't belong to the latest link (state mismatch or no code). Start again.")
 
     resp = requests.post(
         "https://accounts.spotify.com/api/token",
         data={
-            "grant_type": "authorization_code",
-            "code": q["code"][0],
-            "redirect_uri": REDIRECT_URI,
-            "client_id": client_id,
-            "code_verifier": verifier,
+            "grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": REDIRECT_URI,
+            "client_id": client_id, "code_verifier": pending["verifier"],
         },
         timeout=20,
     )
     if resp.status_code != 200:
         raise SystemExit(f"Token exchange failed ({resp.status_code}): {resp.text[:300]}")
     token = resp.json()["refresh_token"]
+    _PENDING.unlink()
 
     lines = env_path.read_text().splitlines() if env_path.exists() else []
     lines = [ln for ln in lines if not ln.startswith("SPOTIFY_REFRESH_TOKEN=")]
     lines.append(f"SPOTIFY_REFRESH_TOKEN={token}")
     env_path.write_text("\n".join(lines) + "\n")
-    print(f"\nDone: refresh token saved in {env_path}. You never need to do this again.")
+    env_path.chmod(0o600)
+    print(f"Done: refresh token saved in {env_path}.")
