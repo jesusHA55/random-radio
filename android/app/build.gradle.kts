@@ -22,6 +22,9 @@ android {
         versionName = "0.1"
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${localProps.getProperty("spotify.clientId", "")}\"")
         buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"gtaradio://callback\"")
+        // Spotify auth library: its login activity catches the redirect gtaradio://callback
+        manifestPlaceholders["redirectSchemeName"] = "gtaradio"
+        manifestPlaceholders["redirectHostName"] = "callback"
     }
 
     // One fixed signing key, so the SHA-1 registered with Spotify stays valid across builds
@@ -52,10 +55,11 @@ android {
 }
 
 dependencies {
-    // Spotify App Remote SDK: download the .aar from https://github.com/spotify/android-sdk/releases
-    // and drop it into app/libs/.
+    // Spotify SDKs: download spotify-app-remote-release-*.aar and spotify-auth-release-*.aar from
+    // https://github.com/spotify/android-sdk/releases into app/libs/ (CI does this automatically).
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation("com.google.code.gson:gson:2.11.0") // required by the App Remote SDK
+    implementation("androidx.browser:browser:1.8.0")   // required by the auth SDK
 
     val media3 = "1.5.1"
     implementation("androidx.media3:media3-exoplayer:$media3")

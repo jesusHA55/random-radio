@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +21,9 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.spotify.sdk.android.auth.AuthorizationClient
+import com.spotify.sdk.android.auth.AuthorizationRequest
+import com.spotify.sdk.android.auth.AuthorizationResponse
 import kotlinx.coroutines.launch
 
 /** Phone-side setup screen + a simple station picker (Android Auto uses RadioService directly). */
@@ -29,6 +33,25 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var nowPlaying: TextView
     private lateinit var stationList: LinearLayout
+    // Step 2: once approved, check that App Remote can connect without showing anything.
+    private val spotifyLogin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val response = AuthorizationClient.getResponse(result.resultCode, result.data)
+        when (response.type) {
+            AuthorizationResponse.Type.CODE, AuthorizationResponse.Type.TOKEN -> {
+                status.text = "Approved. Connecting to the Spotify app…"
+                lifecycleScope.launch {
+                    val sp = SpotifyController(applicationContext)
+                    val ok = sp.connect(this@MainActivity, showAuth = false)
+                    sp.disconnect()
+                    status.text = if (ok) "Spotify connected ✔" else "Spotify connection failed.\n" + explainSpotifyError(sp.lastError)
+                }
+            }
+            AuthorizationResponse.Type.ERROR ->
+                status.text = "Spotify login error: ${response.error}\n\n" + explainSpotifyError(Exception("AUTHENTICATION: ${response.error}"))
+            else -> status.text = "Spotify login was cancelled."
+        }
+    }
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
         get() = controllerFuture?.takeIf { it.isDone }?.get()
@@ -64,13 +87,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
         button("Connect Spotify") {
-            status.text = "Connecting to Spotify…"
-            lifecycleScope.launch {
-                val sp = SpotifyController(applicationContext)
-                val ok = sp.connect(this@MainActivity, showAuth = true)
-                sp.disconnect()
-                status.text = if (ok) "Spotify connected ✔" else "Spotify connection failed.\n" + explainSpotifyError(sp.lastError)
-            }
+            // Step 1: Spotify's permission screen, opened from this (foreground) activity.
+            status.text = "Opening Spotify's permission screen…"
+            val request = AuthorizationRequest.Builder(
+                BuildConfig.SPOTIFY_CLIENT_ID, AuthorizationResponse.Type.CODE, BuildConfig.SPOTIFY_REDIRECT_URI,
+            ).setScopes(arrayOf("app-remote-control")).build()
+            spotifyLogin.launch(AuthorizationClient.createLoginActivityIntent(this, request))
         }
         status = label("").apply { setTextIsSelectable(true) }
         nowPlaying = label("").apply { textSize = 18f; setPadding(0, 30, 0, 10) }

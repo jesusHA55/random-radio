@@ -14,6 +14,7 @@ import com.spotify.android.appremote.api.SpotifyAppRemote
 import com.spotify.protocol.client.CallResult
 import com.spotify.protocol.types.PlayerState
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -38,7 +39,8 @@ class SpotifyController(private val appContext: Context) {
             .setRedirectUri(BuildConfig.SPOTIFY_REDIRECT_URI)
             .showAuthView(showAuth)
             .build()
-        return suspendCancellableCoroutine { cont ->
+        // The SDK can stay silent forever (e.g. when it can't show its auth screen): don't wait forever.
+        return withTimeoutOrNull(20_000) { suspendCancellableCoroutine { cont ->
             SpotifyAppRemote.connect(context, params, object : Connector.ConnectionListener {
                 override fun onConnected(appRemote: SpotifyAppRemote) {
                     remote = appRemote
@@ -53,6 +55,8 @@ class SpotifyController(private val appContext: Context) {
                     if (cont.isActive) cont.resume(false)
                 }
             })
+        } } ?: false.also {
+            lastError = java.util.concurrent.TimeoutException("Spotify didn't answer within 20 seconds")
         }
     }
 
@@ -76,6 +80,7 @@ fun explainSpotifyError(e: Throwable?): String {
         name == "NotLoggedInException" -> "Open the Spotify app and log in."
         name == "UnsupportedFeatureVersionException" -> "Update the Spotify app."
         name == "OfflineModeException" -> "Spotify is in offline mode: turn it off."
+        name == "TimeoutException" -> "Spotify never answered. Open the Spotify app, play any song, then try again."
         name == "UserNotAuthorizedException" || msg.contains("AUTHENTICATION", true) || msg.contains("INVALID_CLIENT", true) ->
             "Spotify refused this app. In the Spotify developer dashboard check: Android package com.gtaradio with " +
                 "the right SHA-1, redirect URI gtaradio://callback, your account under User Management, " +

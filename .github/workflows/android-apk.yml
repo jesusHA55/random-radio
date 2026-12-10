@@ -27,13 +27,14 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Download Spotify App Remote SDK
+      - name: Download Spotify App Remote + Auth SDKs
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release download v0.8.0-appremote_v2.1.0-auth
           --repo spotify/android-sdk
           --pattern 'spotify-app-remote-release-*.aar'
+          --pattern 'spotify-auth-release-*.aar'
           --dir android/app/libs
 
       - name: Signing key and Spotify client ID
