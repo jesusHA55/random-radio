@@ -162,6 +162,7 @@ def quip_lines(station: dict, language: str, count: int, sample_artists: list[st
         "show: opinions, running gags, rants, tiny stories, observations, callbacks to the host's world and life. "
         "Vary length and mood; reusable for weeks, so no dates or current events.",
         "For flavour only, the playlist includes artists like: " + ", ".join(sample_artists[:25]),
+        *([f"What these quips should be about: {station['quips_brief'].strip()}"] if station.get("quips_brief") else []),
     ])
     return _call(_system(station, language), prompt, QuipLines)
 

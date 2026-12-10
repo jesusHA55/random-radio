@@ -99,6 +99,8 @@ def main() -> None:
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--station")
     ap.add_argument("--skip-elevenlabs", action="store_true", help="voice only with the local engine")
+    ap.add_argument("--reuse-daily", action="store_true",
+                    help="keep each station's current news/portfolio/ads (e.g. when adding a station mid-day)")
     args = ap.parse_args()
     load_dotenv(ROOT / ".env")
 
@@ -161,7 +163,8 @@ def main() -> None:
                 st_cache["evergreen"] = ev.model_dump()
                 save_cache()
 
-        if big and not st_cache.get("quips"):
+        want_quips = big or bool(station.get("quips"))
+        if want_quips and not st_cache.get("quips"):
             print("  writing general quips (once)")
             artists = list(dict.fromkeys(a.strip() for t in all_tracks for a in t.artists.split(",")))
             q = (backend.quip_lines(station) if args.mock
@@ -170,11 +173,16 @@ def main() -> None:
                 st_cache["quips"] = q.quips
                 save_cache()
 
-        print("  writing today's news / portfolio / ads")
-        daily = (
-            backend.daily_lines(station) if args.mock
-            else writer.daily_lines(station, language, counts, today.isoformat(), news, portfolio)
-        )
+        if args.reuse_daily and st_cache.get("daily"):
+            from .writer import DailyLines
+            print("  keeping the current news / portfolio / ads")
+            daily = DailyLines(**st_cache["daily"])
+        else:
+            print("  writing today's news / portfolio / ads")
+            daily = (
+                backend.daily_lines(station) if args.mock
+                else writer.daily_lines(station, language, counts, today.isoformat(), news, portfolio)
+            )
         if daily:
             st_cache["daily"] = daily.model_dump()
             save_cache()
@@ -195,7 +203,7 @@ def main() -> None:
             })
         ev = st_cache["evergreen"] or {}
         pools = {p: [clip(x, voice) for x in ev.get(p, [])] for p in EVERGREEN}
-        if big:
+        if want_quips:
             pools["quips"] = [clip(x, voice) for x in st_cache.get("quips") or []]
         pools |= {p: [clip(x, voices[p]) for x in (getattr(daily, p) if daily else [])] for p in DAILY}
         stations_out.append(

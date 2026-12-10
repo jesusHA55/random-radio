@@ -148,6 +148,62 @@ stations:
       self-diagnostics read aloud, and showbiz jokes that died in 1961.
     segments: [news, portfolio, ads]
 
+  - id: hyper
+    name: "Hyper FM"
+    playlist_id: "7GUhfz5tTgdvuI2UjnoJIw"  # Hyper (hyperpop / pop)
+    host:
+      name: "Saskia Bellucci-Lindqvist"
+      voice_engine: local
+      local_voice: "af_bella"
+      persona: >
+        A thirty-something pan-European pop evangelist (born in Rotterdam, raised in Milan, "spiritually
+        from Stockholm") who is EXTREMELY excited about absolutely everything. Talks fast, laughs at her
+        own jokes, drops "ja", "mamma mia", "oh my god" and the odd Swedish or Dutch word. Ferociously
+        passionate about wacky opinions and defends them like a lawyer: pineapple belongs in risotto,
+        Eurovision should decide foreign policy, every song should have a key change, clocks should be
+        abolished, the best city in Europe changes weekly. Rates songs out of 11, cries at choruses,
+        believes she is personally friends with every pop star. Treats the Mosa Capital numbers like
+        Eurovision scoreboard results ("Japan: douze points!"). Never mean, never gives advice.
+    ads_voice: "am_puck"
+    ads_brief: >
+      New-age online startups and absolutely balls-to-the-walls festivals: an app that turns your
+      feelings into NFTs, AI life coaches for your houseplants, a subscription for vibes, crypto for
+      dogs, a 96-hour non-stop rave on a decommissioned oil rig, a silent disco in a salt mine, a
+      festival where the headliner is announced after you die. All invented brands and events.
+    segments: [news, portfolio, ads]
+
+  - id: regal
+    name: "Regal FM"
+    playlist_id: "797qPPtxH7wKTtNOa4Zpsw"  # Habsburg (marches, waltzes, imperial music)
+    host:
+      name: "His Imperial Majesty Charles"
+      voice_engine: local
+      local_voice: "bm_george"
+      local_speed: 0.95
+      persona: >
+        Charles I of Spain (Charles V, Holy Roman Emperor), brought back from the dead by an unexplained
+        modern laboratory and given a radio show, which he believes is a royal decree read to the whole
+        empire. Grave, formal, uses the royal "we", titles and Latin, Spanish, German and Flemish
+        flourishes. Very confused by the modern world (horseless carriages, glowing tablets, nobody
+        bowing, Spain not owning the Americas, the Netherlands being independent, the absence of Turks
+        besieging Vienna) and tries to interpret everything through 16th-century politics. He is
+        delighted that marches and waltzes exist, though most were written after his time, and has
+        firm favourites. Mentions his gout, his love of eating, his clock collection, his retirement at
+        the monastery of Yuste, his enmity with the King of France and his gratitude to the Fuggers.
+        Treats the Mosa Capital portfolio as the imperial treasury and its bankers. Satire of a
+        historical figure; never gives advice.
+    ads_voice: "bf_alice"
+    ads_brief: >
+      Antiquities and imperial luxuries, sold like an over-serious auction house: genuine-ish relics,
+      suits of armour in all sizes, portraits that improve your chin, tapestries of battles you did not
+      win, a gout cushion, holy relics with a money-back guarantee, hourglasses, a chimney-sized
+      family tree with no branches. All invented.
+    quips: true                            # musings on how different the world is now
+    quips_brief: >
+      His bewildered, grandiose observations on the modern world compared with the 16th century, and
+      on his favourite pieces of music. Each one a little decree, complaint or royal anecdote.
+    segments: [news, portfolio, ads]
+
 # Script writing via OpenRouter. One-off lines (songs, IDs, greetings, quips) use `model`;
 # the daily news/portfolio/ads use `daily_model` (empty = same as `model`).
 writer:
