@@ -37,7 +37,7 @@ rules and Android Auto's review rules both rule that out.
 | Spotify developer app: [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) | API access. Add each friend's Spotify email under *User Management* (Development Mode only allows a few users) |
 | GitHub (private repo) | Builds the APK in the cloud |
 | Tailscale (you + each friend) | Private access to the Pi from the phones |
-| Claude API access | Writes the host scripts |
+| [OpenRouter](https://openrouter.ai/keys) API key | Writes the host scripts (Claude Opus 5.5 by default) |
 | [ElevenLabs](https://elevenlabs.io) | Host voices. Pick or design one voice per host |
 
 In the Spotify app settings:
@@ -52,7 +52,7 @@ Use 64-bit Raspberry Pi OS; the generator only makes API calls, so any Pi 3/4/5 
 ```bash
 git clone <your private repo> gta-radio && cd gta-radio
 bash deploy/rpi/setup.sh        # installs uv + deps, the daily systemd timer, and tailscale serve
-nano generator/.env             # keys (use ANTHROPIC_API_KEY here: the Pi has no browser for `ant auth login`)
+nano generator/.env             # OPENROUTER_API_KEY, Spotify, ElevenLabs
 nano generator/config/stations.yaml
 ```
 
@@ -91,7 +91,7 @@ only Spotify needs the network.
 
 ## 3. Android app (built on GitHub, no Android SDK needed locally)
 
-GitHub Actions builds the APK on every push to `android/` (`.github/workflows/android-apk.yml`).
+GitHub Actions builds the APK on every push to `main` (`.github/workflows/android-apk.yml`).
 Use a **private** repository.
 
 One-time, on any machine with Java (`keytool`):

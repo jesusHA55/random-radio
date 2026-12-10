@@ -1,23 +1,16 @@
-"""Writes host lines with Claude, in each host's persona."""
+"""Writes host lines with Claude (via OpenRouter), in each host's persona."""
 from __future__ import annotations
 
 import json
+import os
 
-import anthropic
-from pydantic import BaseModel
+import requests
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from .spotify import Track
 
-MODEL = "claude-opus-5-5"
-
-_client: anthropic.Anthropic | None = None
-
-
-def _get_client() -> anthropic.Anthropic:
-    global _client
-    if _client is None:
-        _client = anthropic.Anthropic()
-    return _client
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+DEFAULT_MODEL = "anthropic/claude-opus-5.5"
 
 STYLE_RULES = """\
 You write radio-host scripts for a private, satirical GTA-style car radio.
@@ -32,16 +25,19 @@ Rules:
 
 
 class TrackLines(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     track_id: str
     intros: list[str]   # said right before the song starts (can hype title/artist)
     outros: list[str]   # said right after it ends ("That was …")
 
 
 class TrackBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     tracks: list[TrackLines]
 
 
 class DailyLines(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     idents: list[str]
     news: list[str]
     portfolio: list[str]
@@ -60,21 +56,47 @@ def _system(station: dict, language: str) -> str:
     )
 
 
+def _inline_refs(schema: dict) -> dict:
+    """Strict JSON-schema mode is happiest without $ref, so inline pydantic's $defs."""
+    defs = schema.pop("$defs", {})
+
+    def walk(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return walk(defs[node["$ref"].split("/")[-1]])
+            return {k: walk(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(schema)
+
+
 def _call(system: str, prompt: str, schema: type[BaseModel]) -> BaseModel | None:
-    resp = _get_client().beta.messages.parse(
-        model=MODEL,
-        max_tokens=16000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        output_config={"effort": "medium"},
-        system=system,
-        messages=[{"role": "user", "content": prompt}],
-        output_format=schema,
-    )
-    if resp.stop_reason == "refusal":
-        print(f"  ! Claude declined this batch ({getattr(resp.stop_details, 'category', None)}); skipping")
-        return None
-    return resp.parsed_output
+    body = {
+        "model": os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL),
+        "max_tokens": 16000,
+        "reasoning": {"effort": "medium"},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": schema.__name__, "strict": True, "schema": _inline_refs(schema.model_json_schema())},
+        },
+    }
+    headers = {"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}", "X-Title": "GTA Radio"}
+    for attempt in (1, 2):
+        resp = requests.post(OPENROUTER_URL, json=body, headers=headers, timeout=600)
+        if resp.status_code >= 400:
+            print(f"  ! OpenRouter HTTP {resp.status_code}: {resp.text[:300]}")
+            resp.raise_for_status()
+        choice = resp.json()["choices"][0]
+        content = (choice.get("message") or {}).get("content") or ""
+        try:
+            return schema.model_validate_json(content)
+        except ValidationError as exc:
+            reason = choice.get("finish_reason")
+            print(f"  ! unusable reply (attempt {attempt}, finish_reason={reason}): {str(exc)[:200]}")
+    return None
 
 
 def track_lines(station: dict, language: str, tracks: list[Track]) -> list[TrackLines]:
