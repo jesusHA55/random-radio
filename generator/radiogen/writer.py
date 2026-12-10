@@ -107,7 +107,10 @@ def daily_lines(
         parts.append("- news: return an empty list.")
     if "portfolio" in segs and portfolio:
         parts.append(
-            f"- portfolio: {counts['portfolio']} bits reacting to today's Mosa Capital portfolio moves:\n"
+            f"- portfolio: {counts['portfolio']} bits reacting to today's Mosa Capital portfolio moves. "
+            "Each bit focuses on one or two books or markets with the most dramatic story (a big day, "
+            "beating or trailing its benchmark, the market rundown headline). Round numbers the way a person "
+            "would say them aloud; never read out a list of figures:\n"
             + json.dumps(portfolio, ensure_ascii=False)
         )
     else:
