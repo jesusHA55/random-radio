@@ -98,7 +98,7 @@ One-time, on any machine with Java (`keytool`):
 
 ```bash
 keytool -genkeypair -keystore radio.keystore -alias radio -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GTA Radio"
-keytool -list -v -keystore radio.keystore -alias radio     # copy the SHA1 line into the Spotify dashboard
+keytool -J-Duser.language=en -list -v -keystore radio.keystore -alias radio | grep SHA1   # paste into the Spotify dashboard
 gh secret set KEYSTORE_B64 < <(base64 -i radio.keystore)
 gh secret set KEYSTORE_PASSWORD                            # the password you chose
 gh secret set SPOTIFY_CLIENT_ID
