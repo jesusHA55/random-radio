@@ -55,16 +55,22 @@ def voices_for(station: dict, tts_cfg: dict) -> dict[str, tuple]:
     - ads: station.ads_voice (local), else like news
     """
     host = station["host"]
-    local = lambda v: ("local", v, "kokoro")  # noqa: E731
+    default_speed = tts_cfg.get("local_speed", 1.0)
+
+    def local(v: str, speed: float | None = None) -> tuple:
+        sp = float(speed or default_speed)
+        return ("local", v, "kokoro" if sp == 1.0 else f"kokoro@{sp:g}")
+
     if host.get("voice_engine", "elevenlabs") == "local":
-        main = local(host.get("local_voice", "bm_fable"))
+        main = local(host.get("local_voice", "bm_fable"), host.get("local_speed"))
     else:
         main = ("elevenlabs", host["voice_id"], tts_cfg.get("elevenlabs_model", "eleven_v4_turbo"))
     if tts_cfg.get("daily_engine", "local") == "local":
-        daily = local(station.get("newsreader", {}).get("local_voice") or host.get("local_voice", "bm_fable"))
+        desk = station.get("newsreader") or host
+        daily = local(desk.get("local_voice") or host.get("local_voice", "bm_fable"), desk.get("local_speed"))
     else:
         daily = main
-    ads = local(station["ads_voice"]) if station.get("ads_voice") else daily
+    ads = local(station["ads_voice"], station.get("ads_speed")) if station.get("ads_voice") else daily
     return {"main": main, "news": daily, "portfolio": daily, "ads": ads}
 
 
@@ -200,9 +206,10 @@ def main() -> None:
         local_todo = [f for f in missing if needed[f][1][0] == "local"]
         eleven_todo = [f for f in missing if needed[f][1][0] == "elevenlabs"]
         for n, f in enumerate(local_todo, 1):
-            text, (_, v, _), _ = needed[f]
+            text, (_, v, model), _ = needed[f]
             print(f"  [local {n}/{len(local_todo)}] {text[:60]}…")
-            tts.local(text, v, DIST / f, speed=tts_cfg.get("local_speed", 1.0))
+            speed = float(model.split("@", 1)[1]) if "@" in model else 1.0
+            tts.local(text, v, DIST / f, speed=speed)
 
         if eleven_todo and args.skip_elevenlabs:
             print(f"  skipping {len(eleven_todo)} ElevenLabs lines (--skip-elevenlabs)")

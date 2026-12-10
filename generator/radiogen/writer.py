@@ -150,7 +150,8 @@ def daily_lines(
     parts = [
         f"Today is {today}. Write today's material for the station.",
         f"- ads: {counts['ads'] if 'ads' in segs else 0} fake commercials for invented products, "
-        + ("as standalone ads read by a commercial announcer." if desk else "read the way this host would."),
+        + ("as standalone ads read by a commercial announcer." if desk else "read the way this host would.")
+        + (f" What this station advertises: {station['ads_brief'].strip()}" if station.get("ads_brief") else ""),
     ]
     if "news" in segs and news:
         parts.append(

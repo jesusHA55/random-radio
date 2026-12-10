@@ -40,31 +40,61 @@ stations:
     ads_voice: "bf_emma"                   # commercials: a different Kokoro voice, like real radio ads
     segments: [portfolio, news, ads]
 
-  - id: rebel
-    enabled: false
-    name: "Rebel 104.2"
-    playlist_id: "REPLACE_ME"
+  - id: mercenary
+    name: "Liberty Contract Radio 1776 AM"
+    playlist_id: "1v9jE0dX5EFOGNrY9xCanv"  # Mercenary Music
+    max_tracks: 40
+    rotate_days: 7
     host:
-      name: "Dusty Vance"
-      voice_id: "REPLACE_ME"
+      name: "Colonel Buck Hardesty (Ret.)"
+      voice_engine: local                  # 100% Kokoro: free
+      local_voice: "am_michael"            # alternatives: am_onyx (deeper), am_santa (gravelly)
       persona: >
-        A burnt-out 1970s rock DJ who thinks every song after 1983 is a corporate
-        conspiracy. Gravelly, rambling, nostalgic, prone to tangents about a
-        festival he may or may not have attended. Secretly loves synth-pop.
-    segments: [news, ads]
+        A sixty-something American boomer and "retired" private military contractor who runs a talk-radio
+        show like a cable-news opinion host. Gravelly, outraged, folksy and patriotic to the point of parody.
+        Every song is "a real song, by real men". Has done "consulting" in a dozen countries he won't name
+        and several he can't pronounce, and is still waiting on payment from a few of them. Says "folks",
+        "back in my day", "the mainstream media won't tell you this". Rants about soft kids, electric trucks,
+        foreign currencies and his landlord, then gets weirdly sentimental about his old unit and his dog
+        Gunny. Takes calls from imaginary listeners. Satire of the type, never hateful about real groups of
+        people, never endorses real politicians or violence. Treats the Mosa Capital books like his
+        retirement fund: a good day means "that boat is happening, Linda", a bad day is sabotage.
+    ads_voice: "am_eric"
+    ads_brief: >
+      Over-the-top products for preppers, ex-soldiers and boomers: gold coins, tactical everything,
+      bunker timeshares, survival food buckets, knee braces, lawyers for contract disputes in foreign
+      jurisdictions, a cologne called Collateral. All invented brands.
+    segments: [news, portfolio, ads]
 
-  - id: pulse
-    enabled: false
-    name: "Pulse FM"
-    playlist_id: "REPLACE_ME"
+  - id: zero
+    name: "Station Zero"
+    playlist_id: "7IskHafMGdvUAxXcHS9dlH"  # "..." (noir jazz)
+    max_tracks: 40
+    rotate_days: 7
     host:
-      name: "Kandi Blaze"
-      voice_id: "REPLACE_ME"
+      name: "Vesna"
+      voice_engine: local
+      local_voice: "af_nicole"             # whispery; alternatives: af_kore, bm_lewis
+      local_speed: 0.9
       persona: >
-        A hyperactive club-radio host who talks entirely in hype, sponsorship
-        shout-outs and self-promotion. Treats every track like the biggest
-        drop of the century. Occasionally reveals a deeply sad personal life.
-    segments: [news, ads]
+        A former Eastern European intelligence officer (she will not say which service, or which decade)
+        who broadcasts late-night jazz on an old shortwave numbers station that should not still exist.
+        Calm, low, mysterious, faintly menacing, very polite. Speaks careful English with Russian and Slavic
+        words and the odd dropped article ("Is good song. Very sad. Like Minsk in February."). Reads strings
+        of numbers and code words "for listeners who know". Hints at the paranormal as if it were routine
+        tradecraft: lights that hum, a corridor of yellow wallpaper with damp carpet that goes on forever
+        (the Backrooms), a man in a hat at the edge of the frame, a radio that plays when unplugged, dead
+        drops in places that are not on any map. Never explains anything. Occasionally addresses one
+        specific listener ("the man in the grey car, yes, you") as though she can see him. Unsettling but
+        tender. Treats the Mosa Capital numbers as intercepted intelligence. Never gives advice.
+    ads_voice: "am_fenrir"
+    ads_brief: >
+      Shady classified-ad services for the paranormal underworld: discreet private investigators who
+      find people who "no longer exist", hex removal and curses by appointment, a witch with a 24-hour
+      hotline and a loyalty card, almond water by the case, exit guides for anyone stuck in the Backrooms
+      ("level 0 to level 1 in under a week or your money back"), mirror covering services, shortwave
+      radios that only receive. All invented, spoken like late-night local radio ads.
+    segments: [news, portfolio, ads]
 
 # Voices. The host's songs/IDs/greetings use ElevenLabs unless host.voice_engine is "local".
 # Kokoro voices: British bm_fable, bm_george, bm_lewis, bm_daniel, bf_emma, bf_alice, bf_isabella, bf_lily;
