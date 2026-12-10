@@ -36,8 +36,14 @@ jobs:
       - name: Signing key and Spotify client ID
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
         run: |
+          # Report which secrets this run can see (never their values).
+          seen=""; for n in KEYSTORE_B64 KEYSTORE_PASSWORD SPOTIFY_CLIENT_ID; do
+            if [ -n "${!n}" ]; then seen="$seen $n=set"; else seen="$seen $n=MISSING"; fi
+          done
+          echo "::notice title=Secrets visible to this build::$seen (keystore data: ${#KEYSTORE_B64} chars)"
           # Without the secrets the build still works, signed with a throwaway debug key
           # (fine for compile checks, but Spotify will reject that APK's fingerprint).
           if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > android/app/radio.keystore; fi
