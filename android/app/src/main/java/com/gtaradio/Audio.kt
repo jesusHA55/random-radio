@@ -49,8 +49,8 @@ class SpotifyController(private val appContext: Context) {
         }
     }
 
-    suspend fun play(uri: String) { remote?.playerApi?.play(uri)?.await() }
-    suspend fun playerState(): PlayerState? = runCatching { remote?.playerApi?.playerState?.await() }.getOrNull()
+    suspend fun play(uri: String) { remote?.playerApi?.play(uri)?.awaitResult() }
+    suspend fun playerState(): PlayerState? = runCatching { remote?.playerApi?.playerState?.awaitResult() }.getOrNull()
     fun pause() { remote?.playerApi?.pause() }
     fun resume() { remote?.playerApi?.resume() }
 
@@ -60,7 +60,7 @@ class SpotifyController(private val appContext: Context) {
     }
 }
 
-private suspend fun <T> CallResult<T>.await(): T = suspendCancellableCoroutine { cont ->
+private suspend fun <T> CallResult<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->
     setResultCallback { if (cont.isActive) cont.resume(it) }
     setErrorCallback { if (cont.isActive) cont.resumeWithException(it) }
 }
