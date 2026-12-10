@@ -1,0 +1,6 @@
+.env
+.venv/
+dist/
+cache/
+data/portfolio.json
+__pycache__/

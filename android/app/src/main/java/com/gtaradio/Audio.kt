@@ -1,0 +1,106 @@
+package com.gtaradio
+
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import com.spotify.android.appremote.api.ConnectionParams
+import com.spotify.android.appremote.api.Connector
+import com.spotify.android.appremote.api.SpotifyAppRemote
+import com.spotify.protocol.client.CallResult
+import com.spotify.protocol.types.PlayerState
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** Drives the Spotify app through the App Remote SDK. Spotify itself plays the music. */
+class SpotifyController(private val appContext: Context) {
+    private var remote: SpotifyAppRemote? = null
+
+    val isConnected: Boolean get() = remote?.isConnected == true
+
+    /**
+     * showAuth = true must be called once from an Activity so the user can approve the app.
+     * After that the background service can reconnect with showAuth = false.
+     */
+    suspend fun connect(context: Context = appContext, showAuth: Boolean = false): Boolean {
+        if (isConnected) return true
+        val params = ConnectionParams.Builder(BuildConfig.SPOTIFY_CLIENT_ID)
+            .setRedirectUri(BuildConfig.SPOTIFY_REDIRECT_URI)
+            .showAuthView(showAuth)
+            .build()
+        return suspendCancellableCoroutine { cont ->
+            SpotifyAppRemote.connect(context, params, object : Connector.ConnectionListener {
+                override fun onConnected(appRemote: SpotifyAppRemote) {
+                    remote = appRemote
+                    if (cont.isActive) cont.resume(true)
+                }
+
+                override fun onFailure(error: Throwable) {
+                    remote = null
+                    if (cont.isActive) cont.resume(false)
+                }
+            })
+        }
+    }
+
+    suspend fun play(uri: String) { remote?.playerApi?.play(uri)?.await() }
+    suspend fun playerState(): PlayerState? = runCatching { remote?.playerApi?.playerState?.await() }.getOrNull()
+    fun pause() { remote?.playerApi?.pause() }
+    fun resume() { remote?.playerApi?.resume() }
+
+    fun disconnect() {
+        remote?.let { SpotifyAppRemote.disconnect(it) }
+        remote = null
+    }
+}
+
+private suspend fun <T> CallResult<T>.await(): T = suspendCancellableCoroutine { cont ->
+    setResultCallback { if (cont.isActive) cont.resume(it) }
+    setErrorCallback { if (cont.isActive) cont.resumeWithException(it) }
+}
+
+/** Plays the host's voice clips (local mp3 files) and suspends until each one finishes. */
+class ClipPlayer(context: Context) {
+    private val exo = ExoPlayer.Builder(context)
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
+            /* handleAudioFocus = */ true,
+        )
+        .build()
+
+    suspend fun play(file: File) = suspendCancellableCoroutine { cont ->
+        var started = false
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_BUFFERING || state == Player.STATE_READY) started = true
+                if (started && (state == Player.STATE_ENDED || state == Player.STATE_IDLE)) finish()
+            }
+
+            override fun onPlayerError(error: PlaybackException) = finish()
+
+            fun finish() {
+                exo.removeListener(this)
+                if (cont.isActive) cont.resume(Unit)
+            }
+        }
+        exo.addListener(listener)
+        exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+        exo.prepare()
+        exo.play()
+        cont.invokeOnCancellation {
+            exo.removeListener(listener)
+            exo.stop()
+        }
+    }
+
+    fun pause() = exo.pause()
+    fun resume() = exo.play()
+    fun stop() = exo.stop()
+    fun release() = exo.release()
+}

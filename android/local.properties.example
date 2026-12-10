@@ -1,0 +1,3 @@
+# Copy to local.properties (Android Studio also writes sdk.dir here).
+# Client ID of your Spotify app (same app as the generator is fine).
+spotify.clientId=YOUR_SPOTIFY_CLIENT_ID

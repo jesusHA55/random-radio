@@ -1,0 +1,261 @@
+package com.gtaradio
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Bundle
+import android.os.Looper
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+
+object Library {
+    const val ROOT = "root"
+
+    fun root(): MediaItem = MediaItem.Builder()
+        .setMediaId(ROOT)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle("Stations")
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+                .build()
+        ).build()
+
+    fun station(st: Station): MediaItem = MediaItem.Builder()
+        .setMediaId(st.id)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(st.name)
+                .setArtist(st.host)
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
+                .build()
+        ).build()
+}
+
+/**
+ * A "virtual" player for the media session. It plays nothing itself: it exposes the stations
+ * as the playlist (next/previous = turn the dial) and forwards play/pause to the StationEngine,
+ * which moves between Spotify and the host clips.
+ */
+@OptIn(UnstableApi::class)
+class RadioPlayer(
+    private val repo: ContentRepository,
+    private val engine: () -> StationEngine,
+) : SimpleBasePlayer(Looper.getMainLooper()) {
+    private var stations: List<Station> = repo.stations()
+    private var index = 0
+    private var playWhenReady = false
+    private var now: NowPlaying? = null
+
+    fun onNowPlaying(np: NowPlaying) {
+        now = np
+        invalidateState()
+    }
+
+    override fun getState(): State {
+        val items = stations.mapIndexed { i, st ->
+            val b = MediaItemData.Builder(st.id)
+                .setMediaItem(Library.station(st))
+                .setIsSeekable(false)
+                .setIsDynamic(true)
+                .setDurationUs(C.TIME_UNSET)
+            val np = now
+            if (i == index && np != null) {
+                b.setMediaMetadata(
+                    MediaMetadata.Builder().setTitle(np.title).setArtist(np.subtitle)
+                        .setStation(st.name).setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION).build()
+                )
+            }
+            b.build()
+        }
+        val commands = Player.Commands.Builder().addAll(
+            Player.COMMAND_PLAY_PAUSE, Player.COMMAND_PREPARE, Player.COMMAND_STOP, Player.COMMAND_RELEASE,
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+            Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS,
+            Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE, Player.COMMAND_GET_METADATA,
+        ).build()
+        val b = State.Builder()
+            .setAvailableCommands(commands)
+            .setPlayWhenReady(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setRepeatMode(Player.REPEAT_MODE_ALL)
+            .setPlaylist(items)
+        if (items.isNotEmpty()) {
+            b.setCurrentMediaItemIndex(index).setPlaybackState(Player.STATE_READY)
+        } else {
+            b.setPlaybackState(Player.STATE_IDLE)
+        }
+        return b.build()
+    }
+
+    private fun startCurrent() {
+        val st = stations.getOrNull(index) ?: return
+        now = NowPlaying(st.name, st.host)
+        if (engine().currentStationId == st.id) engine().setPlaying(true) else engine().tune(st)
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        this.playWhenReady = playWhenReady
+        if (playWhenReady) startCurrent() else engine().setPlaying(false)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handlePrepare(): ListenableFuture<*> {
+        stations = repo.stations()
+        index = index.coerceIn(0, maxOf(0, stations.size - 1))
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetMediaItems(
+        mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
+    ): ListenableFuture<*> {
+        stations = repo.stations()
+        val wanted = mediaItems.getOrNull(if (startIndex == C.INDEX_UNSET) 0 else startIndex)?.mediaId
+        index = stations.indexOfFirst { it.id == wanted }.coerceAtLeast(0)
+        if (playWhenReady) startCurrent()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        if (mediaItemIndex in stations.indices && mediaItemIndex != index) {
+            index = mediaItemIndex
+            now = null
+            if (playWhenReady) startCurrent()
+        }
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleStop(): ListenableFuture<*> {
+        playWhenReady = false
+        engine().stop()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleRelease(): ListenableFuture<*> {
+        engine().stop()
+        return Futures.immediateVoidFuture()
+    }
+}
+
+class RadioService : MediaLibraryService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var repo: ContentRepository
+    private lateinit var spotify: SpotifyController
+    private lateinit var clips: ClipPlayer
+    private lateinit var engine: StationEngine
+    private lateinit var player: RadioPlayer
+    private lateinit var session: MediaLibrarySession
+
+    @OptIn(UnstableApi::class)
+    override fun onCreate() {
+        super.onCreate()
+        repo = ContentRepository(this)
+        spotify = SpotifyController(applicationContext)
+        clips = ClipPlayer(this)
+        player = RadioPlayer(repo) { engine }
+        engine = StationEngine(scope, repo, spotify, clips) { player.onNowPlaying(it) }
+
+        val openApp = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val skipButton = CommandButton.Builder()
+            .setDisplayName("Skip")
+            .setIconResId(android.R.drawable.ic_media_ff)
+            .setSessionCommand(SKIP_COMMAND)
+            .build()
+        session = MediaLibrarySession.Builder(this, player, Callback())
+            .setSessionActivity(openApp)
+            .setCustomLayout(ImmutableList.of(skipButton))
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
+
+    override fun onDestroy() {
+        engine.stop()
+        session.release()
+        player.release()
+        clips.release()
+        spotify.disconnect()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private inner class Callback : MediaLibrarySession.Callback {
+        @OptIn(UnstableApi::class)
+        override fun onConnect(
+            session: MediaSession, controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(SKIP_COMMAND).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(Library.root(), params))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
+            page: Int, pageSize: Int, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items = if (parentId == Library.ROOT) repo.stations().map(Library::station) else emptyList()
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val st = repo.stations().firstOrNull { it.id == mediaId }
+                ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+            return Futures.immediateFuture(LibraryResult.ofItem(Library.station(st), null))
+        }
+
+        // Android Auto / controllers send bare media IDs; resolve them to full station items.
+        override fun onAddMediaItems(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val byId = repo.stations().associateBy { it.id }
+            val resolved = mediaItems.mapNotNull { byId[it.mediaId]?.let(Library::station) }.toMutableList()
+            return Futures.immediateFuture(resolved)
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession, controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand, args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == ACTION_SKIP) engine.skip()
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+    }
+
+    companion object {
+        const val ACTION_SKIP = "com.gtaradio.SKIP"
+        val SKIP_COMMAND = SessionCommand(ACTION_SKIP, Bundle.EMPTY)
+    }
+}

@@ -1,0 +1,58 @@
+# Each station = one Spotify playlist + one caricatured host.
+# playlist_id: the ID from the playlist's share link (open.spotify.com/playlist/<ID>).
+# voice_id: an ElevenLabs voice ID (pick/design a voice in the ElevenLabs voice library).
+# language: what language the host speaks.
+
+language: en
+
+stations:
+  - id: rebel
+    name: "Rebel 104.2"
+    playlist_id: "REPLACE_ME"
+    host:
+      name: "Dusty Vance"
+      voice_id: "REPLACE_ME"
+      persona: >
+        A burnt-out 1970s rock DJ who thinks every song after 1983 is a corporate
+        conspiracy. Gravelly, rambling, nostalgic, prone to tangents about a
+        festival he may or may not have attended. Secretly loves synth-pop.
+    segments: [news, ads]
+
+  - id: pulse
+    name: "Pulse FM"
+    playlist_id: "REPLACE_ME"
+    host:
+      name: "Kandi Blaze"
+      voice_id: "REPLACE_ME"
+      persona: >
+        A hyperactive club-radio host who talks entirely in hype, sponsorship
+        shout-outs and self-promotion. Treats every track like the biggest
+        drop of the century. Occasionally reveals a deeply sad personal life.
+    segments: [news, ads]
+
+  - id: capital
+    name: "Capital Gains Radio"
+    playlist_id: "REPLACE_ME"
+    host:
+      name: "Chad Ledger"
+      voice_id: "REPLACE_ME"
+      persona: >
+        A smug finance-bro host broadcasting from his "home office yacht".
+        Reacts to the Mosa Capital portfolio like a sports commentator:
+        triumphant over gains, in deep denial over losses. Everything is
+        "alpha". Never gives actual advice; it's pure comedy.
+    segments: [portfolio, news, ads]
+
+news:
+  feeds:
+    - https://feeds.bbci.co.uk/news/world/rss.xml
+    - https://feeds.bbci.co.uk/news/technology/rss.xml
+  max_headlines: 8
+
+# How many lines of each kind to generate per station each day
+daily_counts:
+  news: 3
+  portfolio: 3
+  ads: 3
+  idents: 2
+  time_of_day: 2   # per slot: morning, afternoon, evening, night
