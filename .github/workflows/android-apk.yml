@@ -35,14 +35,22 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > android/app/radio.keystore
+          # Without the secrets the build still works, signed with a throwaway debug key
+          # (fine for compile checks, but Spotify will reject that APK's fingerprint).
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > android/app/radio.keystore; fi
           echo "spotify.clientId=$SPOTIFY_CLIENT_ID" > android/local.properties
 
       - name: Build APK
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: gradle --no-daemon assembleDebug
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug 2>&1 | tee build.log || {
+            # Surface Kotlin/Gradle errors as annotations, visible on the run page without opening logs.
+            grep -E "^e: |What went wrong|error:" build.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v4
         with:
