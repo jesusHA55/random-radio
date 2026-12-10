@@ -20,6 +20,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Phone screen: station picker + now playing + setup. Android Auto talks to RadioService directly. */
@@ -118,13 +119,31 @@ class MainActivity : ComponentActivity() {
         ui = ui.copy(stations = repo.stations(), contentDate = repo.manifest()?.date?.ifEmpty { null })
     }
 
+    /**
+     * Select a station from the player's own station list. (Don't use setMediaItem here: the controller
+     * would assume a one-station playlist while the player keeps all of them, and Media3 crashes when
+     * the player then reports station #3 of 1.)
+     */
     private fun tune(st: Station) {
         val c = controller ?: return
-        if (c.currentMediaItem?.mediaId == st.id && c.playWhenReady) return
-        c.setMediaItem(Library.station(st))
+        val i = indexOf(c, st.id)
+        if (i == null) {
+            // The player's list is older than the app's (just synced): refresh it, then try again.
+            c.prepare()
+            lifecycleScope.launch {
+                delay(500)
+                controller?.let { cc -> indexOf(cc, st.id)?.let { j -> cc.seekToDefaultPosition(j); cc.play() } }
+            }
+            return
+        }
+        if (i == c.currentMediaItemIndex && c.playWhenReady) return
+        if (i != c.currentMediaItemIndex) c.seekToDefaultPosition(i)
         c.prepare()
         c.play()
     }
+
+    private fun indexOf(c: Player, stationId: String): Int? =
+        (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == stationId }
 
     private fun sync(url: String, token: String) {
         prefs.baseUrl = url
