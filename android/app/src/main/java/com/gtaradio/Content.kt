@@ -89,8 +89,23 @@ class ContentRepository(private val context: Context) {
     private val root = File(context.filesDir, "radio").apply { mkdirs() }
     private val manifestFile = File(root, "manifest.json")
 
-    fun manifest(): RadioManifest? =
-        if (manifestFile.exists()) runCatching { RadioManifest.parse(manifestFile.readText()) }.getOrNull() else null
+    private companion object {
+        val lock = Any()
+        var cached: RadioManifest? = null
+        var cachedStamp: Pair<Long, Long>? = null
+    }
+
+    /** Parsed once per version of the file (the app and the radio service both ask for it a lot). */
+    fun manifest(): RadioManifest? = synchronized(lock) {
+        if (!manifestFile.exists()) return null
+        val stamp = manifestFile.lastModified() to manifestFile.length()
+        if (stamp != cachedStamp) {
+            // Keep the last good copy if the file can't be read for some reason.
+            runCatching { RadioManifest.parse(manifestFile.readText()) }.getOrNull()?.let { cached = it }
+            cachedStamp = stamp
+        }
+        cached
+    }
 
     fun stations(): List<Station> = manifest()?.stations.orEmpty()
 
@@ -118,7 +133,9 @@ class ContentRepository(private val context: Context) {
             tmp.renameTo(dest)
             downloaded++
         }
-        manifestFile.writeText(json)
+        // Atomic swap: readers never see a half-written station list.
+        val tmpManifest = File(root, "manifest.json.part").apply { writeText(json) }
+        synchronized(lock) { tmpManifest.renameTo(manifestFile) }
 
         // Remove clips that are no longer referenced.
         File(root, "audio").listFiles()?.forEach { f ->

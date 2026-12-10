@@ -69,6 +69,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -93,6 +96,7 @@ data class UiState(
     val spotifyConnected: Boolean = false,
     val spotifyBusy: Boolean = false,
     val spotifyStatus: String = "",
+    val lastCrash: String? = null,
 )
 
 class UiActions(
@@ -103,6 +107,7 @@ class UiActions(
     val previous: () -> Unit,
     val sync: (url: String, token: String) -> Unit,
     val connectSpotify: () -> Unit,
+    val clearCrash: () -> Unit,
 )
 
 // ---------------------------------------------------------------- look
@@ -181,6 +186,17 @@ private fun HomeScreen(s: UiState, a: UiActions, onSettings: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Header(s, onSettings) }
+        if (s.lastCrash != null) item {
+            Card(
+                onClick = onSettings,
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF3A1F24)),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("The app crashed last time", style = MaterialTheme.typography.titleSmall)
+                    Hint("Tap to see the details in Settings, then copy them to Claude.")
+                }
+            }
+        }
         if (s.stations.isEmpty() || !s.spotifyConnected) item { SetupCard(s, a, onSettings) }
         if (s.stations.isNotEmpty()) {
             item { NowPlayingCard(s, current, a) }
@@ -444,6 +460,22 @@ private fun SettingsScreen(s: UiState, a: UiActions, onBack: () -> Unit) {
             }
             if (s.spotifyStatus.isNotEmpty()) SelectionContainer { Hint(s.spotifyStatus) }
             Hint("Needs the Spotify app installed and logged in with a Premium account.")
+        }
+
+        if (s.lastCrash != null) {
+            val clipboard = LocalClipboardManager.current
+            SettingsSection("Last crash") {
+                SelectionContainer {
+                    Text(
+                        s.lastCrash.take(3000), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { clipboard.setText(AnnotatedString(s.lastCrash)) }) { Text("Copy") }
+                    OutlinedButton(onClick = a.clearCrash) { Text("Clear") }
+                }
+            }
         }
 
         SettingsSection("Android Auto") {

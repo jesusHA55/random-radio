@@ -22,6 +22,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -160,7 +161,14 @@ class RadioPlayer(
 }
 
 class RadioService : MediaLibraryService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // An error inside the station engine stops that station instead of crashing the app (and is recorded).
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e ->
+            android.util.Log.e("GtaRadio", "station engine error", e)
+            CrashLog.record(applicationContext, e, "station engine error (app kept running)")
+            if (::player.isInitialized) player.onNowPlaying(NowPlaying("Something went wrong", "Tap the station to retry"))
+        },
+    )
     private lateinit var repo: ContentRepository
     private lateinit var spotify: SpotifyController
     private lateinit var clips: ClipPlayer
@@ -241,7 +249,8 @@ class RadioService : MediaLibraryService() {
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
             val byId = repo.stations().associateBy { it.id }
-            val resolved = mediaItems.mapNotNull { byId[it.mediaId]?.let(Library::station) }.toMutableList()
+            // Never drop an item: an unknown ID (e.g. mid-sync) still resolves to something playable.
+            val resolved = mediaItems.map { byId[it.mediaId]?.let(Library::station) ?: it }.toMutableList()
             return Futures.immediateFuture(resolved)
         }
 

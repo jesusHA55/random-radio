@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controller: MediaController?
-        get() = controllerFuture?.takeIf { it.isDone }?.get()
+        get() = controllerFuture?.takeIf { it.isDone }?.let { f -> runCatching { f.get() }.getOrNull() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
 
         ui = UiState(
             baseUrl = prefs.baseUrl, token = prefs.token, syncStatus = prefs.lastSync,
-            spotifyConnected = prefs.spotifyConnected,
+            spotifyConnected = prefs.spotifyConnected, lastCrash = CrashLog.read(this),
         )
         loadStations()
         // Already approved in an earlier version? Check quietly instead of asking again.
@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
             previous = { controller?.run { seekToPreviousMediaItem(); play() } },
             sync = ::sync,
             connectSpotify = ::connectSpotify,
+            clearCrash = { CrashLog.clear(this); ui = ui.copy(lastCrash = null) },
         )
         setContent { RadioTheme { RadioApp(ui, actions) } }
     }
