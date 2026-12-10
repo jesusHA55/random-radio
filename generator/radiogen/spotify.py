@@ -50,14 +50,15 @@ def _access_token() -> str:
 def playlist_tracks(playlist_id: str) -> list[Track]:
     token = _access_token()
     headers = {"Authorization": f"Bearer {token}"}
-    url = f"{API}/playlists/{playlist_id}/tracks?limit=100"
+    # /items replaced /tracks (which now returns 403 for Development Mode apps)
+    url = f"{API}/playlists/{playlist_id}/items?limit=100"
     tracks: list[Track] = []
     while url:
         resp = requests.get(url, headers=headers, timeout=20)
         resp.raise_for_status()
         page = resp.json()
         for item in page["items"]:
-            t = item.get("track")
+            t = item.get("item") or item.get("track")
             if not t or t.get("type") != "track" or t.get("is_local"):
                 continue
             tracks.append(
