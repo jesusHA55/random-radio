@@ -5,14 +5,19 @@ What gets written when (to keep text-to-speech costs down):
   - station IDs + time-of-day greetings ("evergreen"): once per host persona, cached
   - news, portfolio and ads: every day
 Each station plays at most `max_tracks` songs, a random sample that rotates every `rotate_days` days.
-Changing a host's persona or voice invalidates that station's cached lines.
-Audio files are named by a hash of (voice, text), so a line is never voiced twice.
+Changing a host's persona invalidates that station's cached lines.
+
+Voices (config `tts`): lines voiced once (songs, IDs, greetings) use ElevenLabs; the daily segments use
+`daily_engine` (default: local Kokoro on the Pi, free). ElevenLabs only voices what the remaining monthly
+credits cover; lines left unvoiced are dropped from the manifest and picked up by a later build.
+Audio files are named by a hash of (engine, voice, text), so a line is never voiced twice.
 
 Usage:
   uv run radiogen                   # full build -> dist/ (what the phones download)
   uv run radiogen --dry-run         # scripts only, no voicing -> cache/preview.json (dist/ untouched)
   uv run radiogen --mock            # no network at all; fake data, to test the pipeline
   uv run radiogen --station capital # one station only
+  uv run radiogen --skip-elevenlabs # voice only what the free local engine handles
 """
 from __future__ import annotations
 
@@ -37,14 +42,23 @@ EVERGREEN = ["idents", "morning", "afternoon", "evening", "night"]
 DAILY = ["news", "portfolio", "ads"]
 
 
-def clip(text: str, voice_id: str) -> dict:
-    h = hashlib.sha1(f"{voice_id}|{text}".encode()).hexdigest()[:16]
+def clip(text: str, voice: tuple) -> dict:
+    h = hashlib.sha1(f"{'|'.join(voice)}|{text}".encode()).hexdigest()[:16]
     return {"file": f"audio/{h}.mp3", "text": text}
+
+
+def voices_for(station: dict, tts_cfg: dict) -> tuple[tuple, tuple]:
+    """(voice for once-only lines, voice for daily lines); each is (engine, voice, model)."""
+    host = station["host"]
+    eleven = ("elevenlabs", host["voice_id"], tts_cfg.get("elevenlabs_model", "eleven_v4_turbo"))
+    if tts_cfg.get("daily_engine", "local") == "local":
+        return eleven, ("local", host.get("local_voice", "bm_george"), "kokoro")
+    return eleven, eleven
 
 
 def persona_key(station: dict, language: str) -> str:
     host = station["host"]
-    raw = json.dumps([station["name"], host["name"], host["persona"], host["voice_id"], language])
+    raw = json.dumps([station["name"], host["name"], host["persona"], language])
     return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
 
@@ -61,12 +75,14 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--mock", action="store_true")
     ap.add_argument("--station")
+    ap.add_argument("--skip-elevenlabs", action="store_true", help="voice only with the local engine")
     args = ap.parse_args()
     load_dotenv(ROOT / ".env")
 
     cfg = yaml.safe_load((ROOT / "config" / "stations.yaml").read_text())
     language = cfg.get("language", "en")
     counts = cfg["daily_counts"]
+    tts_cfg = cfg.get("tts", {})
     today = dt.date.today()
     cache: dict = json.loads(CACHE.read_text()) if CACHE.exists() else {}
 
@@ -88,13 +104,14 @@ def main() -> None:
     ]
     stations_out, needed = [], {}
     for station in stations:
-        sid, voice = station["id"], station["host"]["voice_id"]
+        sid = station["id"]
+        voice, daily_voice = voices_for(station, tts_cfg)
         print(f"== {station['name']}")
         key = persona_key(station, language)
         st_cache = cache.get(sid)
         if not st_cache or st_cache.get("persona") != key:
             if st_cache:
-                print("  host persona/voice changed: rewriting all of this station's lines")
+                print("  host persona changed: rewriting all of this station's lines")
             st_cache = cache[sid] = {"persona": key, "tracks": {}, "evergreen": None}
 
         all_tracks = backend.playlist_tracks(station) if args.mock else spotify.playlist_tracks(station["playlist_id"])
@@ -133,16 +150,17 @@ def main() -> None:
             })
         ev = st_cache["evergreen"] or {}
         pools = {p: [clip(x, voice) for x in ev.get(p, [])] for p in EVERGREEN}
-        pools |= {p: [clip(x, voice) for x in (getattr(daily, p) if daily else [])] for p in DAILY}
+        pools |= {p: [clip(x, daily_voice) for x in (getattr(daily, p) if daily else [])] for p in DAILY}
         stations_out.append(
             {"id": sid, "name": station["name"], "host": station["host"]["name"], "tracks": out_tracks, "pools": pools}
         )
+        # priority decides what ElevenLabs voices first when credits are short: IDs/greetings, then songs
+        for pool, clips in pools.items():
+            for c in clips:
+                needed[c["file"]] = (c["text"], daily_voice if pool in DAILY else voice, 0 if pool in EVERGREEN else 2)
         for t in out_tracks:
             for c in t["intros"] + t["outros"]:
-                needed[c["file"]] = (c["text"], voice)
-        for clips in pools.values():
-            for c in clips:
-                needed[c["file"]] = (c["text"], voice)
+                needed[c["file"]] = (c["text"], voice, 1)
 
     manifest = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -157,20 +175,48 @@ def main() -> None:
         print(f"== dry run: {len(needed)} clips, ~{chars} characters would be voiced. Scripts in {PREVIEW}")
         return
 
-    missing = [f for f in needed if not (DIST / f).exists()]
-    print(f"== {len(needed)} clips referenced, {len(missing)} need voicing "
-          f"(~{sum(len(needed[f][0]) for f in missing)} characters)")
+    missing = sorted((f for f in needed if not (DIST / f).exists()), key=lambda f: needed[f][2])
+    print(f"== {len(needed)} clips referenced, {len(missing)} need voicing")
     if args.mock:
         for f in missing:
             (DIST / f).parent.mkdir(parents=True, exist_ok=True)
-            (DIST / f).write_bytes(b"")  # placeholder
+            (DIST / f).write_bytes(b"x")  # placeholder
     else:
         from . import tts
 
-        for n, f in enumerate(missing, 1):
-            text, voice = needed[f]
-            print(f"  [{n}/{len(missing)}] {text[:60]}…")
-            tts.synthesize(text, voice, DIST / f)
+        local_todo = [f for f in missing if needed[f][1][0] == "local"]
+        eleven_todo = [f for f in missing if needed[f][1][0] == "elevenlabs"]
+        for n, f in enumerate(local_todo, 1):
+            text, (_, v, _), _ = needed[f]
+            print(f"  [local {n}/{len(local_todo)}] {text[:60]}…")
+            tts.local(text, v, DIST / f, speed=tts_cfg.get("local_speed", 1.0))
+
+        if eleven_todo and args.skip_elevenlabs:
+            print(f"  skipping {len(eleven_todo)} ElevenLabs lines (--skip-elevenlabs)")
+        elif eleven_todo:
+            credits = tts.eleven_credits_left()
+            print(f"  ElevenLabs credits left this month: {credits if credits is not None else 'unknown'}")
+            spent = 0.0
+            for n, f in enumerate(eleven_todo, 1):
+                text, (_, v, model), _ = needed[f]
+                cost = len(text) * tts.eleven_cost_multiplier(model)
+                if credits is not None and spent + cost > credits:
+                    left = len(eleven_todo) - n + 1
+                    print(f"  ! out of ElevenLabs credits: {left} lines stay unvoiced until the next build after the reset")
+                    break
+                print(f"  [elevenlabs {n}/{len(eleven_todo)}] {text[:60]}…")
+                tts.elevenlabs(text, v, model, DIST / f)
+                spent += cost
+            print(f"  ElevenLabs credits used: ~{int(spent)}")
+
+    # Only ship clips that actually exist, so phones never try to download a missing file.
+    def voiced(clips: list) -> list:
+        return [c for c in clips if (DIST / c["file"]).exists() and (DIST / c["file"]).stat().st_size > 0]
+
+    for st in stations_out:
+        for t in st["tracks"]:
+            t["intros"], t["outros"] = voiced(t["intros"]), voiced(t["outros"])
+        st["pools"] = {p: voiced(c) for p, c in st["pools"].items()}
 
     # Drop audio no longer referenced (full builds only, so a one-station build doesn't wipe the others).
     if not args.station and AUDIO.exists():

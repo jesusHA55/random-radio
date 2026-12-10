@@ -17,6 +17,7 @@ stations:
     host:
       name: "Rupert Fairweather"
       voice_id: "JBFqnCBsd6RMkjVDRZzb"     # ElevenLabs "George": middle-aged British, warm storyteller
+      local_voice: "bm_george"             # Kokoro voice for the daily segments (British: bm_george, bm_fable, bm_lewis, bm_daniel)
       persona: >
         A British expat who landed in Tokyo in 1988 as a bond trader at the peak of the bubble and
         never left, mentally still living in the early 90s. Plummy home-counties accent, dry wit,
@@ -53,6 +54,12 @@ stations:
         shout-outs and self-promotion. Treats every track like the biggest
         drop of the century. Occasionally reveals a deeply sad personal life.
     segments: [news, ads]
+
+# Voices. Lines voiced once (songs, station IDs, greetings) always use ElevenLabs.
+tts:
+  elevenlabs_model: eleven_v4_turbo   # Turbo/Flash models cost half the credits per character
+  daily_engine: local                 # news/portfolio/ads: "local" (free Kokoro on the Pi) or "elevenlabs"
+  local_speed: 1.0
 
 news:
   feeds:

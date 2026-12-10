@@ -38,7 +38,7 @@ rules and Android Auto's review rules both rule that out.
 | GitHub (private repo) | Builds the APK in the cloud |
 | Tailscale (you + each friend) | Private access to the Pi from the phones |
 | [OpenRouter](https://openrouter.ai/keys) API key | Writes the host scripts (Claude Opus 5.5 by default) |
-| [ElevenLabs](https://elevenlabs.io) | Host voices. Pick or design one voice per host |
+| [ElevenLabs](https://elevenlabs.io) | Host voices for lines voiced once (songs, IDs, greetings). The free plan (10k credits/month) is enough with a Turbo model. Daily segments use a free local voice (Kokoro) on the Pi |
 
 In the Spotify app settings:
 - Redirect URIs: `http://127.0.0.1:8888/callback` (generator) and `gtaradio://callback` (phone app)

@@ -13,7 +13,7 @@ if [ ! -x "$UV" ]; then
 fi
 
 echo "Installing generator dependencies…"
-(cd "$GEN" && "$UV" sync)
+(cd "$GEN" && "$UV" sync --extra local-tts)
 
 [ -f "$GEN/.env" ] || { cp "$GEN/.env.example" "$GEN/.env"; echo ">> Fill in $GEN/.env before the first run"; }
 mkdir -p "$GEN/dist"
@@ -29,7 +29,7 @@ After=network-online.target
 Type=oneshot
 User=$USER
 WorkingDirectory=$GEN
-ExecStart=$UV run radiogen
+ExecStart=$UV run --extra local-tts radiogen
 Nice=10
 UNIT
 
