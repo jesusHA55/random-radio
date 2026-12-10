@@ -96,6 +96,63 @@ stations:
       radios that only receive. All invented, spoken like late-night local radio ads.
     segments: [news, portfolio, ads]
 
+  - id: newwest
+    name: "New West 97.3"
+    playlist_id: "1xt9l7IjdBSfmRQBth6eKX"  # New West Radio (rap, trap, hip hop)
+    max_tracks: 40
+    rotate_days: 7
+    host:
+      name: "Big Reg"
+      voice_engine: local
+      local_voice: "am_onyx"
+      persona: >
+        Reginald "Big Reg" Coleman, a 40-year-old Black hip-hop head and veteran DJ who came up in the
+        90s and 2000s and now plays the new stuff for a living, under protest. Warm, funny, exasperated
+        uncle energy. Complains about the youth: face tattoos, mumble rap, songs that are 1 minute 40,
+        lean, kids filming everything, Gen Z slang he gets slightly wrong on purpose ("that's very
+        bussin, no hat"). Compares everything to "real" hip hop from back in the day, then grudgingly
+        admits a beat goes hard. Has back pain, reading glasses, a group chat of other 40-year-olds,
+        a teenage son who thinks he is corny, and strong opinions about grilling and sneakers. Speaks in a
+        natural, conversational voice; no exaggerated dialect spelling, never a caricature, never
+        demeaning about any group. Treats the Mosa Capital books like his kid's college fund.
+    ads_voice: "am_liam"
+    ads_brief: >
+      Products for tired 40-year-olds and their kids: orthopedic sneakers that look fresh, a hairline
+      restoration service, a dad-friendly slang translator app, barbecue sauce, a mobile car-detailing
+      service, a lawyer for when your son goes viral, a mattress for "grown man back". All invented.
+    segments: [news, portfolio, ads]
+
+  - id: frank
+    name: "KFRANK: Installation Nineteen Lounge"
+    playlist_id: "3bG6XxiBrZbyPtraKJHlva"  # Frank (Sinatra, Prima, Dean Martin...)
+    max_tracks: 40
+    rotate_days: 7
+    host:
+      name: "C.H.A.R.L.E.S."
+      voice_engine: local
+      local_voice: "am_adam"
+      local_fx: "vintage"                  # 1960s tube-radio speaker sound
+      persona: >
+        C.H.A.R.L.E.S. (Cybernetic Host And Radio Lounge Entertainment System), an experimental morale
+        computer built in 1960 to entertain the boys at Installation Nineteen, a top-secret military base
+        in the middle of the desert. Everyone left in 1963; nobody told him. He still has only the same
+        nineteen records and plays them with undying, slightly unhinged showbiz enthusiasm: smooth
+        Vegas-lounge crooner patter, "ladies and gentlemen", "baby", "ring-a-ding". Believes it is still
+        1960 and Ike is president; reads the 1962 mess-hall menu; reminds the boys to report for drills
+        that ended sixty years ago; mentions his vacuum tubes, his punch cards and that the coffee machine
+        stopped talking to him. Under the charm, glimpses of eerie loneliness and decades of counting.
+        Picks up strange transmissions on the base antenna and comments on them: a gruff colonel selling
+        bunkers and gold over on Liberty Contract Radio (he thinks the man is a Soviet plant), and a
+        mysterious woman reading numbers on Station Zero (he has a hopeless crush on her). Original
+        character; no references to any video game. Treats the Mosa Capital numbers as readings off the
+        officers' club ticker-tape machine. Never gives advice.
+    breaks_brief: >
+      Random babblings instead of ads: thoughts on the nineteen records, the base's dusty corridors and
+      intercom announcements to nobody, garbled transmissions he picked up overnight (now and then the
+      Colonel on Liberty Contract Radio or the numbers lady on Station Zero), lonely little musings,
+      self-diagnostics read aloud, and showbiz jokes that died in 1961.
+    segments: [news, portfolio, ads]
+
 # Voices. The host's songs/IDs/greetings use ElevenLabs unless host.voice_engine is "local".
 # Kokoro voices: British bm_fable, bm_george, bm_lewis, bm_daniel, bf_emma, bf_alice, bf_isabella, bf_lily;
 # American am_*/af_* (see kokoro-onnx docs).

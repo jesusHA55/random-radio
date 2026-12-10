@@ -147,9 +147,14 @@ def daily_lines(
     segs = set(station.get("segments", []))
     desk = station.get("newsreader")
     reader = f"{desk['name']} on the news desk" if desk else "the host"
+    ads_line = (
+        f"- ads: {counts['ads'] if 'ads' in segs else 0} short in-character monologues (this station has NO "
+        f"commercials; these fill the ad breaks instead): {station['breaks_brief'].strip()}"
+        if station.get("breaks_brief") else None
+    )
     parts = [
         f"Today is {today}. Write today's material for the station.",
-        f"- ads: {counts['ads'] if 'ads' in segs else 0} fake commercials for invented products, "
+        ads_line or f"- ads: {counts['ads'] if 'ads' in segs else 0} fake commercials for invented products, "
         + ("as standalone ads read by a commercial announcer." if desk else "read the way this host would.")
         + (f" What this station advertises: {station['ads_brief'].strip()}" if station.get("ads_brief") else ""),
     ]

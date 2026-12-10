@@ -78,7 +78,17 @@ def _load_kokoro():
     return _kokoro
 
 
-def local(text: str, voice: str, out_path: Path, speed: float = 1.0) -> None:
+# Optional audio effects for local voices (ffmpeg -af filter chains).
+FX = {
+    # 1960s tube radio / PA speaker: narrow band, a bit of drive, faint room echo
+    "vintage": "highpass=f=320,lowpass=f=3200,acompressor=threshold=-18dB:ratio=4,"
+               "aecho=0.8:0.5:40:0.18,volume=1.6",
+    # shortwave: even narrower, slightly harsher
+    "shortwave": "highpass=f=500,lowpass=f=2600,acrusher=bits=10:mix=0.25,volume=1.8",
+}
+
+
+def local(text: str, voice: str, out_path: Path, speed: float = 1.0, fx: str | None = None) -> None:
     import soundfile as sf
 
     samples, rate = _load_kokoro().create(text, voice=voice, speed=speed, lang="en-gb" if voice[:1] == "b" else "en-us")
@@ -86,5 +96,6 @@ def local(text: str, voice: str, out_path: Path, speed: float = 1.0) -> None:
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
         sf.write(wav.name, samples, rate)
         subprocess.run(
-            ["ffmpeg", "-loglevel", "error", "-y", "-i", wav.name, "-b:a", "96k", str(out_path)], check=True
+            ["ffmpeg", "-loglevel", "error", "-y", "-i", wav.name, *(["-af", FX[fx]] if fx else []),
+             "-b:a", "96k", str(out_path)], check=True
         )
