@@ -128,26 +128,45 @@ def evergreen_lines(station: dict, language: str, counts: dict) -> EvergreenLine
     return _call(_system(station, language), prompt, EvergreenLines)
 
 
+def _daily_system(station: dict, language: str) -> str:
+    desk = station.get("newsreader")
+    if not desk:
+        return _system(station, language)
+    return (
+        STYLE_RULES.format(language=language)
+        + f"\nStation: {station['name']} (main host: {station['host']['name']}, {station['host']['persona'].strip()})\n"
+        + f"News desk: {desk['name']}. Persona: {desk['persona'].strip()}\n"
+        + "The news and portfolio items below are read by the news desk, in the news desk's own voice and "
+        "attitude (not the main host's). Ads are standalone commercials voiced by an announcer.\n"
+    )
+
+
 def daily_lines(
     station: dict, language: str, counts: dict, today: str, news: list[str], portfolio: dict | None
 ) -> DailyLines | None:
     segs = set(station.get("segments", []))
+    desk = station.get("newsreader")
+    reader = f"{desk['name']} on the news desk" if desk else "the host"
     parts = [
         f"Today is {today}. Write today's material for the station.",
-        f"- ads: {counts['ads'] if 'ads' in segs else 0} fake ads for invented products, read the way this host would.",
+        f"- ads: {counts['ads'] if 'ads' in segs else 0} fake commercials for invented products, "
+        + ("as standalone ads read by a commercial announcer." if desk else "read the way this host would."),
     ]
     if "news" in segs and news:
-        parts.append(f"- news: {counts['news']} short comedic takes on these headlines:\n" + "\n".join(f"  * {h}" for h in news))
+        parts.append(
+            f"- news: {counts['news']} short comedic news items read by {reader}, each riffing on one of these headlines:\n"
+            + "\n".join(f"  * {h}" for h in news)
+        )
     else:
         parts.append("- news: return an empty list.")
     if "portfolio" in segs and portfolio:
         parts.append(
-            f"- portfolio: {counts['portfolio']} bits reacting to today's Mosa Capital portfolio moves. "
-            "Each bit focuses on one or two books or markets with the most dramatic story (a big day, "
+            f"- portfolio: {counts['portfolio']} market-report items on today's Mosa Capital portfolio moves, read by {reader}. "
+            "Each focuses on one or two books or markets with the most dramatic story (a big day, "
             "beating or trailing its benchmark, the market rundown headline). Round numbers the way a person "
             "would say them aloud; never read out a list of figures:\n"
             + json.dumps(portfolio, ensure_ascii=False)
         )
     else:
         parts.append("- portfolio: return an empty list.")
-    return _call(_system(station, language), "\n".join(parts), DailyLines)
+    return _call(_daily_system(station, language), "\n".join(parts), DailyLines)

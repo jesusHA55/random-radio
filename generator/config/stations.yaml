@@ -17,7 +17,8 @@ stations:
     host:
       name: "Rupert Fairweather"
       voice_id: "JBFqnCBsd6RMkjVDRZzb"     # ElevenLabs "George": middle-aged British, warm storyteller
-      local_voice: "bm_george"             # Kokoro voice for the daily segments (British: bm_george, bm_fable, bm_lewis, bm_daniel)
+      # voice_engine: local                # uncomment for a 100% Kokoro station (then voice_id is unused)
+      local_voice: "bm_fable"
       persona: >
         A British expat who landed in Tokyo in 1988 as a bond trader at the peak of the bubble and
         never left, mentally still living in the early 90s. Plummy home-counties accent, dry wit,
@@ -27,6 +28,16 @@ stations:
         (sugoi, otsukaresama, kanpai) with an awful accent. Treats the Mosa Capital books like his own
         trading desk: a good day is "a jolly good show", a bad day is "merely the yen being difficult".
         Nikkei and Japan market moves are his favourite topic. Pure comedy: never gives actual advice.
+    newsreader:                            # reads the daily news + Mosa Capital market report
+      name: "Nigel Pembroke"
+      local_voice: "bm_fable"
+      persona: >
+        The Capital Gains news desk, broadcasting from a cramped booth two floors below Rupert. A deadpan,
+        impeccably proper BBC World Service type who reads every story, however absurd, with total gravity.
+        Quietly exasperated by Rupert; occasionally lets a dry aside slip ("Rupert asks me to add that this
+        is 'a jolly good show'. I shall not."). Reads the Mosa Capital market report like the shipping
+        forecast. Never gives advice.
+    ads_voice: "bf_emma"                   # commercials: a different Kokoro voice, like real radio ads
     segments: [portfolio, news, ads]
 
   - id: rebel
@@ -55,7 +66,9 @@ stations:
         drop of the century. Occasionally reveals a deeply sad personal life.
     segments: [news, ads]
 
-# Voices. Lines voiced once (songs, station IDs, greetings) always use ElevenLabs.
+# Voices. The host's songs/IDs/greetings use ElevenLabs unless host.voice_engine is "local".
+# Kokoro voices: British bm_fable, bm_george, bm_lewis, bm_daniel, bf_emma, bf_alice, bf_isabella, bf_lily;
+# American am_*/af_* (see kokoro-onnx docs).
 tts:
   elevenlabs_model: eleven_v4_turbo   # Turbo/Flash models cost half the credits per character
   daily_engine: local                 # news/portfolio/ads: "local" (free Kokoro on the Pi) or "elevenlabs"

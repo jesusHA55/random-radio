@@ -107,8 +107,10 @@ gh secret set SPOTIFY_CLIENT_ID
 Keep `radio.keystore` somewhere safe (not in the repo). Every build is signed with it, so the SHA-1
 registered with Spotify stays valid and updates install over the old app.
 
-Then: **Actions → Android APK → latest run → gta-radio-apk** gives you a zip with the APK.
-Open it on each phone and allow "install unknown apps".
+Then, on each phone, open
+**https://github.com/jesusHA55/random-radio/releases/download/latest/gta-radio.apk**
+(always the newest signed build) and allow "install unknown apps" when asked.
+The APK holds no secrets; without your Spotify allow-list and tailnet it can't do anything.
 
 In the app: enter the content URL, tap **Save & sync now**, tap **Connect Spotify**, pick a station.
 

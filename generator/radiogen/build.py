@@ -47,13 +47,25 @@ def clip(text: str, voice: tuple) -> dict:
     return {"file": f"audio/{h}.mp3", "text": text}
 
 
-def voices_for(station: dict, tts_cfg: dict) -> tuple[tuple, tuple]:
-    """(voice for once-only lines, voice for daily lines); each is (engine, voice, model)."""
+def voices_for(station: dict, tts_cfg: dict) -> dict[str, tuple]:
+    """Voice per kind of line; each voice is (engine, voice, model).
+
+    - host.voice_engine: "elevenlabs" (default) or "local" for the host's songs, IDs and greetings
+    - news/portfolio: the newsreader's local voice if the station has one, else the daily engine
+    - ads: station.ads_voice (local), else like news
+    """
     host = station["host"]
-    eleven = ("elevenlabs", host["voice_id"], tts_cfg.get("elevenlabs_model", "eleven_v4_turbo"))
+    local = lambda v: ("local", v, "kokoro")  # noqa: E731
+    if host.get("voice_engine", "elevenlabs") == "local":
+        main = local(host.get("local_voice", "bm_fable"))
+    else:
+        main = ("elevenlabs", host["voice_id"], tts_cfg.get("elevenlabs_model", "eleven_v4_turbo"))
     if tts_cfg.get("daily_engine", "local") == "local":
-        return eleven, ("local", host.get("local_voice", "bm_george"), "kokoro")
-    return eleven, eleven
+        daily = local(station.get("newsreader", {}).get("local_voice") or host.get("local_voice", "bm_fable"))
+    else:
+        daily = main
+    ads = local(station["ads_voice"]) if station.get("ads_voice") else daily
+    return {"main": main, "news": daily, "portfolio": daily, "ads": ads}
 
 
 def persona_key(station: dict, language: str) -> str:
@@ -105,7 +117,8 @@ def main() -> None:
     stations_out, needed = [], {}
     for station in stations:
         sid = station["id"]
-        voice, daily_voice = voices_for(station, tts_cfg)
+        voices = voices_for(station, tts_cfg)
+        voice = voices["main"]
         print(f"== {station['name']}")
         key = persona_key(station, language)
         st_cache = cache.get(sid)
@@ -150,14 +163,14 @@ def main() -> None:
             })
         ev = st_cache["evergreen"] or {}
         pools = {p: [clip(x, voice) for x in ev.get(p, [])] for p in EVERGREEN}
-        pools |= {p: [clip(x, daily_voice) for x in (getattr(daily, p) if daily else [])] for p in DAILY}
+        pools |= {p: [clip(x, voices[p]) for x in (getattr(daily, p) if daily else [])] for p in DAILY}
         stations_out.append(
             {"id": sid, "name": station["name"], "host": station["host"]["name"], "tracks": out_tracks, "pools": pools}
         )
         # priority decides what ElevenLabs voices first when credits are short: IDs/greetings, then songs
         for pool, clips in pools.items():
             for c in clips:
-                needed[c["file"]] = (c["text"], daily_voice if pool in DAILY else voice, 0 if pool in EVERGREEN else 2)
+                needed[c["file"]] = (c["text"], voices[pool] if pool in DAILY else voice, 0 if pool in EVERGREEN else 2)
         for t in out_tracks:
             for c in t["intros"] + t["outros"]:
                 needed[c["file"]] = (c["text"], voice, 1)
