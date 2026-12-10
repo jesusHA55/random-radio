@@ -75,6 +75,12 @@ class Prefs(context: Context) {
     var token: String
         get() = sp.getString("token", "") ?: ""
         set(v) = sp.edit().putString("token", v.trim()).apply()
+    var spotifyConnected: Boolean
+        get() = sp.getBoolean("spotifyConnected", false)
+        set(v) = sp.edit().putBoolean("spotifyConnected", v).apply()
+    var lastSync: String
+        get() = sp.getString("lastSync", "") ?: ""
+        set(v) = sp.edit().putString("lastSync", v).apply()
 }
 
 // ---- Download + local storage of the daily content pack ----
