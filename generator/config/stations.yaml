@@ -148,6 +148,13 @@ stations:
       self-diagnostics read aloud, and showbiz jokes that died in 1961.
     segments: [news, portfolio, ads]
 
+# Script writing via OpenRouter. One-off lines (songs, IDs, greetings, quips) use `model`;
+# the daily news/portfolio/ads use `daily_model` (empty = same as `model`).
+writer:
+  model: anthropic/claude-opus-5.5
+  daily_model:
+  effort: medium
+
 # Voices. The host's songs/IDs/greetings use ElevenLabs unless host.voice_engine is "local".
 # Kokoro voices: British bm_fable, bm_george, bm_lewis, bm_daniel, bf_emma, bf_alice, bf_isabella, bf_lily;
 # American am_*/af_* (see kokoro-onnx docs).

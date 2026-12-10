@@ -12,6 +12,16 @@ from .spotify import Track
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "anthropic/claude-opus-5.5"
 
+# Set from stations.yaml `writer:` by configure(). OPENROUTER_MODEL in .env overrides `model`.
+SETTINGS = {"model": DEFAULT_MODEL, "daily_model": None, "effort": "medium"}
+OUT_OF_CREDITS = False  # set after an HTTP 402: skip further calls, the build carries on with cached lines
+
+
+def configure(cfg: dict) -> None:
+    SETTINGS.update({k: v for k, v in (cfg or {}).items() if v})
+    if os.environ.get("OPENROUTER_MODEL"):
+        SETTINGS["model"] = os.environ["OPENROUTER_MODEL"]
+
 STYLE_RULES = """\
 You write radio-host scripts for a private, satirical GTA-style car radio.
 Rules:
@@ -84,11 +94,14 @@ def _inline_refs(schema: dict) -> dict:
     return walk(schema)
 
 
-def _call(system: str, prompt: str, schema: type[BaseModel]) -> BaseModel | None:
+def _call(system: str, prompt: str, schema: type[BaseModel], model: str | None = None) -> BaseModel | None:
+    global OUT_OF_CREDITS
+    if OUT_OF_CREDITS:
+        return None
     body = {
-        "model": os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL),
+        "model": model or SETTINGS["model"],
         "max_tokens": 16000,
-        "reasoning": {"effort": "medium"},
+        "reasoning": {"effort": SETTINGS["effort"]},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
         "response_format": {
             "type": "json_schema",
@@ -97,10 +110,18 @@ def _call(system: str, prompt: str, schema: type[BaseModel]) -> BaseModel | None
     }
     headers = {"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}", "X-Title": "GTA Radio"}
     for attempt in (1, 2):
-        resp = requests.post(OPENROUTER_URL, json=body, headers=headers, timeout=600)
+        try:
+            resp = requests.post(OPENROUTER_URL, json=body, headers=headers, timeout=600)
+        except requests.RequestException as exc:
+            print(f"  ! OpenRouter unreachable (attempt {attempt}): {exc}")
+            continue
+        if resp.status_code == 402:
+            OUT_OF_CREDITS = True
+            print("  ! OpenRouter is out of credits: no more writing this run (using cached lines)")
+            return None
         if resp.status_code >= 400:
-            print(f"  ! OpenRouter HTTP {resp.status_code}: {resp.text[:300]}")
-            resp.raise_for_status()
+            print(f"  ! OpenRouter HTTP {resp.status_code} (attempt {attempt}): {resp.text[:300]}")
+            continue
         choice = resp.json()["choices"][0]
         content = (choice.get("message") or {}).get("content") or ""
         try:
@@ -192,4 +213,4 @@ def daily_lines(
         )
     else:
         parts.append("- portfolio: return an empty list.")
-    return _call(_daily_system(station, language), "\n".join(parts), DailyLines)
+    return _call(_daily_system(station, language), "\n".join(parts), DailyLines, model=SETTINGS["daily_model"])

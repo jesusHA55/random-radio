@@ -118,6 +118,7 @@ def main() -> None:
         news, portfolio = backend.headlines(), backend.portfolio_snapshot()
     else:
         from . import sources, spotify, writer
+        writer.configure(cfg.get("writer", {}))
         news = sources.headlines(cfg["news"]["feeds"], cfg["news"]["max_headlines"])
         portfolio = sources.portfolio_snapshot()
 
@@ -174,6 +175,13 @@ def main() -> None:
             backend.daily_lines(station) if args.mock
             else writer.daily_lines(station, language, counts, today.isoformat(), news, portfolio)
         )
+        if daily:
+            st_cache["daily"] = daily.model_dump()
+            save_cache()
+        elif st_cache.get("daily"):
+            print("  ! couldn't write today's segments: replaying the last ones")
+            from .writer import DailyLines
+            daily = DailyLines(**st_cache["daily"])
 
         out_tracks = []
         lined_ids = {t.id for t in lined}
