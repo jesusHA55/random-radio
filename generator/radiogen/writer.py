@@ -36,16 +36,22 @@ class TrackBatch(BaseModel):
     tracks: list[TrackLines]
 
 
-class DailyLines(BaseModel):
+class EvergreenLines(BaseModel):
+    """Written once per host persona and reused every day."""
     model_config = ConfigDict(extra="forbid")
     idents: list[str]
-    news: list[str]
-    portfolio: list[str]
-    ads: list[str]
     morning: list[str]
     afternoon: list[str]
     evening: list[str]
     night: list[str]
+
+
+class DailyLines(BaseModel):
+    """Rewritten every day: these react to what happened."""
+    model_config = ConfigDict(extra="forbid")
+    news: list[str]
+    portfolio: list[str]
+    ads: list[str]
 
 
 def _system(station: dict, language: str) -> str:
@@ -113,15 +119,22 @@ def track_lines(station: dict, language: str, tracks: list[Track]) -> list[Track
     return out.tracks if out else []
 
 
+def evergreen_lines(station: dict, language: str, counts: dict) -> EvergreenLines | None:
+    prompt = "\n".join([
+        "Write this host's reusable material. It will be replayed for weeks, so avoid dates, weekdays or current events.",
+        f"- idents: {counts['idents']} station-ID lines (name the station).",
+        f"- morning/afternoon/evening/night: {counts['time_of_day']} each, greeting listeners at that time of day.",
+    ])
+    return _call(_system(station, language), prompt, EvergreenLines)
+
+
 def daily_lines(
     station: dict, language: str, counts: dict, today: str, news: list[str], portfolio: dict | None
 ) -> DailyLines | None:
     segs = set(station.get("segments", []))
     parts = [
         f"Today is {today}. Write today's material for the station.",
-        f"- idents: {counts['idents']} station-ID lines (name the station).",
         f"- ads: {counts['ads'] if 'ads' in segs else 0} fake ads for invented products, read the way this host would.",
-        f"- morning/afternoon/evening/night: {counts['time_of_day']} each, greeting listeners at that time of day.",
     ]
     if "news" in segs and news:
         parts.append(f"- news: {counts['news']} short comedic takes on these headlines:\n" + "\n".join(f"  * {h}" for h in news))

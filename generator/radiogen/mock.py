@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .spotify import Track
-from .writer import DailyLines, TrackLines
+from .writer import DailyLines, EvergreenLines, TrackLines
 
 
 def headlines() -> list[str]:
@@ -24,9 +24,13 @@ def track_lines(tracks: list[Track]) -> list[TrackLines]:
     return [TrackLines(track_id=t.id, intros=[f"Here's {t.name}!"], outros=[f"That was {t.name}."]) for t in tracks]
 
 
-def daily_lines(station: dict) -> DailyLines:
+def evergreen_lines(station: dict) -> EvergreenLines:
     s = station["name"]
-    return DailyLines(
-        idents=[f"You're listening to {s}."], news=["News bit."], portfolio=["Portfolio bit."], ads=["Buy Glorp."],
-        morning=["Morning!"], afternoon=["Afternoon!"], evening=["Evening!"], night=["Night owls!"],
+    return EvergreenLines(
+        idents=[f"You're listening to {s}."], morning=["Morning!"], afternoon=["Afternoon!"],
+        evening=["Evening!"], night=["Night owls!"],
     )
+
+
+def daily_lines(station: dict) -> DailyLines:
+    return DailyLines(news=["News bit."], portfolio=["Portfolio bit."], ads=["Buy Glorp."])

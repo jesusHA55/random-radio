@@ -6,7 +6,30 @@
 language: en
 
 stations:
+  # enabled: false  -> station is skipped by the build (and not shown in the app)
+  # max_tracks / rotate_days -> at most N songs on air, a random sample that changes every N days
+
+  - id: capital
+    name: "Capital Gains Radio"
+    playlist_id: "63nJtfIfdi0CJBOV3SVnSF"   # Radio test playlist: Gran Turismo Lounge x Japanese city pop
+    max_tracks: 40
+    rotate_days: 7
+    host:
+      name: "Rupert Fairweather"
+      voice_id: "JBFqnCBsd6RMkjVDRZzb"     # ElevenLabs "George": middle-aged British, warm storyteller
+      persona: >
+        A British expat who landed in Tokyo in 1988 as a bond trader at the peak of the bubble and
+        never left, mentally still living in the early 90s. Plummy home-counties accent, dry wit,
+        relentlessly upbeat about markets he clearly doesn't understand. Broadcasts "from the 40th floor
+        in Roppongi" over smooth city pop, nostalgic for expense-account dinners, golf memberships worth
+        more than houses, karaoke with salarymen and his chunky car phone. Sprinkles in Japanese words
+        (sugoi, otsukaresama, kanpai) with an awful accent. Treats the Mosa Capital books like his own
+        trading desk: a good day is "a jolly good show", a bad day is "merely the yen being difficult".
+        Nikkei and Japan market moves are his favourite topic. Pure comedy: never gives actual advice.
+    segments: [portfolio, news, ads]
+
   - id: rebel
+    enabled: false
     name: "Rebel 104.2"
     playlist_id: "REPLACE_ME"
     host:
@@ -19,6 +42,7 @@ stations:
     segments: [news, ads]
 
   - id: pulse
+    enabled: false
     name: "Pulse FM"
     playlist_id: "REPLACE_ME"
     host:
@@ -30,29 +54,16 @@ stations:
         drop of the century. Occasionally reveals a deeply sad personal life.
     segments: [news, ads]
 
-  - id: capital
-    name: "Capital Gains Radio"
-    playlist_id: "REPLACE_ME"
-    host:
-      name: "Chad Ledger"
-      voice_id: "REPLACE_ME"
-      persona: >
-        A smug finance-bro host broadcasting from his "home office yacht".
-        Reacts to the Mosa Capital portfolio like a sports commentator:
-        triumphant over gains, in deep denial over losses. Everything is
-        "alpha". Never gives actual advice; it's pure comedy.
-    segments: [portfolio, news, ads]
-
 news:
   feeds:
     - https://feeds.bbci.co.uk/news/world/rss.xml
     - https://feeds.bbci.co.uk/news/technology/rss.xml
   max_headlines: 8
 
-# How many lines of each kind to generate per station each day
+# How many lines of each kind to write per station.
 daily_counts:
-  news: 3
-  portfolio: 3
-  ads: 3
-  idents: 2
-  time_of_day: 2   # per slot: morning, afternoon, evening, night
+  news: 3          # rewritten daily
+  portfolio: 3     # rewritten daily
+  ads: 2           # rewritten daily
+  idents: 4        # written once per host persona
+  time_of_day: 3   # written once per host persona, per slot: morning, afternoon, evening, night
