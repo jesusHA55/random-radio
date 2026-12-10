@@ -110,8 +110,10 @@ def login_main() -> None:
             pass
 
     server = http.server.HTTPServer(("127.0.0.1", 8888), Handler)
-    webbrowser.open("https://accounts.spotify.com/authorize?" + urllib.parse.urlencode(params))
-    print("Waiting for Spotify login in your browser…")
+    url = "https://accounts.spotify.com/authorize?" + urllib.parse.urlencode(params)
+    webbrowser.open(url)
+    print(f"Open this link in your browser (over SSH, use `ssh -L 8888:127.0.0.1:8888 …`):\n\n{url}\n")
+    print("Waiting for Spotify login…")
     while "code" not in result:
         server.handle_request()
 

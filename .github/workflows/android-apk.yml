@@ -52,7 +52,7 @@ jobs:
             exit 1
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: gta-radio-apk
           path: android/app/build/outputs/apk/debug/*.apk
