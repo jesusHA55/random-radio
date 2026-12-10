@@ -24,6 +24,24 @@ android {
         buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"gtaradio://callback\"")
     }
 
+    // One fixed signing key, so the SHA-1 registered with Spotify stays valid across builds
+    // (CI writes app/radio.keystore from a secret; locally, put it there yourself).
+    val keystore = file("radio.keystore")
+    val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: localProps.getProperty("keystore.password", "")
+    signingConfigs {
+        create("radio") {
+            storeFile = keystore
+            storePassword = keystorePassword
+            keyAlias = "radio"
+            keyPassword = keystorePassword
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            if (keystore.exists()) signingConfig = signingConfigs.getByName("radio")
+        }
+    }
+
     buildFeatures { buildConfig = true }
 
     compileOptions {

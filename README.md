@@ -10,7 +10,7 @@ rules and Android Auto's review rules both rule that out.
 ## How it works
 
 ```
- Mac (daily)                                   Phone / Android Auto
+ Raspberry Pi (daily)                          Phone / Android Auto
  ┌──────────────────────────────┐              ┌──────────────────────────────────────┐
  │ generator/  (Python)         │              │ android/  (Kotlin, Media3)           │
  │  Spotify playlists ─┐        │   dist/      │  RadioService (MediaLibraryService)  │
@@ -35,46 +35,83 @@ rules and Android Auto's review rules both rule that out.
 |---|---|
 | Spotify **Premium** (everyone listening) | The App Remote SDK only works with Premium |
 | Spotify developer app: [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) | API access. Add each friend's Spotify email under *User Management* (Development Mode only allows a few users) |
+| GitHub (private repo) | Builds the APK in the cloud |
+| Tailscale (you + each friend) | Private access to the Pi from the phones |
 | Claude API access | Writes the host scripts |
 | [ElevenLabs](https://elevenlabs.io) | Host voices. Pick or design one voice per host |
 
 In the Spotify app settings:
 - Redirect URIs: `http://127.0.0.1:8888/callback` (generator) and `gtaradio://callback` (phone app)
-- Android package: `com.gtaradio`, plus the SHA-1 of your signing key
-  (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`)
+- Android package: `com.gtaradio`, plus the SHA-1 of the signing key (see section 3)
 
-## 2. Generator
+## 2. Generator + content server (Raspberry Pi)
+
+The Pi runs the build every morning at 05:40 and serves `generator/dist/` to the phones.
+Use 64-bit Raspberry Pi OS; the generator only makes API calls, so any Pi 3/4/5 copes.
+
+```bash
+git clone <your private repo> gta-radio && cd gta-radio
+bash deploy/rpi/setup.sh        # installs uv + deps, the daily systemd timer, and tailscale serve
+nano generator/.env             # keys (use ANTHROPIC_API_KEY here: the Pi has no browser for `ant auth login`)
+nano generator/config/stations.yaml
+```
+
+**Spotify refresh token:** the one-time login needs a browser, so run it on any computer that has one:
+`cd generator && uv run radiogen-spotify-login`, then copy the printed `SPOTIFY_REFRESH_TOKEN`
+into the Pi's `.env`. Alternatively, SSH in with `ssh -L 8888:127.0.0.1:8888 pi@<pi>` and run it on the Pi,
+then open the printed URL in your local browser.
+
+**Portfolio:** if the Mosa Capital app on the Pi exposes JSON, point `PORTFOLIO_SOURCE` at it,
+e.g. `http://localhost:PORT/...`. It must match the shape of `data/portfolio.example.json`
+(or adapt `radiogen/sources.py`). A file path works too.
+
+Test runs:
 
 ```bash
 cd generator
-cp .env.example .env            # fill in Spotify + ElevenLabs keys
-ant auth login                  # or set ANTHROPIC_API_KEY in .env
-uv run radiogen-spotify-login   # once: prints SPOTIFY_REFRESH_TOKEN for .env
+uv run radiogen --mock      # offline, no API calls
+uv run radiogen --dry-run   # real scripts in dist/manifest.json, no voicing: read them before paying for audio
+sudo systemctl start radiogen && journalctl -u radiogen -f   # the real thing, as the timer runs it
 ```
 
-Edit `config/stations.yaml`: set a `playlist_id` and `voice_id` for each station and tweak the personas.
-For portfolio bits, put the data in `data/portfolio.json` (same shape as `portfolio.example.json`)
-or point `PORTFOLIO_SOURCE` at a URL.
+### Serving the content
+
+[Tailscale](https://tailscale.com) is the recommended way. The Pi isn't exposed to the internet, there's
+no port forwarding, and you get HTTPS for free.
+1. Install Tailscale on the Pi (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`)
+   before running `setup.sh`, so the script can run `tailscale serve`.
+2. Install the Tailscale app on each phone. Friends use their own Tailscale accounts: in the admin console,
+   **Share** the Pi machine with them (free, and they only see the Pi).
+3. In GTA Radio, set the content URL to `https://<pi-name>.<your-tailnet>.ts.net`. No token is needed.
+
+Phones only contact the Pi during the daily sync, and the clips are stored on the phone. While driving,
+only Spotify needs the network.
+
+## 3. Android app (built on GitHub, no Android SDK needed locally)
+
+GitHub Actions builds the APK on every push to `android/` (`.github/workflows/android-apk.yml`).
+Use a **private** repository.
+
+One-time, on any machine with Java (`keytool`):
 
 ```bash
-uv run radiogen --mock      # offline test of the pipeline, no API calls
-uv run radiogen --dry-run   # real scripts in dist/manifest.json, no voicing: read them before paying for audio
-uv run radiogen             # full build → dist/
+keytool -genkeypair -keystore radio.keystore -alias radio -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GTA Radio"
+keytool -list -v -keystore radio.keystore -alias radio     # copy the SHA1 line into the Spotify dashboard
+gh secret set KEYSTORE_B64 < <(base64 -i radio.keystore)
+gh secret set KEYSTORE_PASSWORD                            # the password you chose
+gh secret set SPOTIFY_CLIENT_ID
 ```
 
-Then publish `dist/` anywhere the phones can reach over HTTPS. The app sends an optional
-`Authorization: Bearer <token>` header, so a private bucket or server works.
-**Don't use a public site:** the clips include portfolio commentary.
+Keep `radio.keystore` somewhere safe (not in the repo). Every build is signed with it, so the SHA-1
+registered with Spotify stays valid and updates install over the old app.
 
-## 3. Android app
+Then: **Actions → Android APK → latest run → gta-radio-apk** gives you a zip with the APK.
+Open it on each phone and allow "install unknown apps".
 
-1. Install Android Studio and open the `android/` folder.
-2. Download the Spotify App Remote `.aar` from
-   [github.com/spotify/android-sdk/releases](https://github.com/spotify/android-sdk/releases) into `android/app/libs/`.
-3. `cp local.properties.example local.properties` and set `spotify.clientId`.
-4. Run it on the phone. In the app: enter the content URL, tap **Save & sync now**, tap **Connect Spotify**, pick a station.
-5. Android Auto: in the Android Auto app settings, tap *Version* repeatedly to enable developer mode, then
-   in ⋮ → *Developer settings* turn on **Unknown sources**. GTA Radio then shows up as a media app.
+In the app: enter the content URL, tap **Save & sync now**, tap **Connect Spotify**, pick a station.
+
+Android Auto: in the Android Auto app settings, tap *Version* repeatedly to enable developer mode, then in
+⋮ → *Developer settings* turn on **Unknown sources**. GTA Radio then shows up as a media app.
 
 ## Known risks / TODO
 
@@ -82,4 +119,4 @@ Then publish `dist/` anywhere the phones can reach over HTTPS. The app sends an 
   its now-playing screen to Spotify. This needs testing in a car or the Desktop Head Unit first.
 - The App Remote SDK must be authorised once from the phone (Connect Spotify); the car can't show that screen.
 - Clips are dry TTS. An ffmpeg pass (radio EQ, light compression, jingles under station IDs) would sell the effect.
-- Schedule the daily build (cron/launchd, or a GitHub Action with secrets) and the upload of `dist/`.
+- Show a notice in the app when the last sync is stale (Pi down or off the tailnet).

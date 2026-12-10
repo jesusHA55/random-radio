@@ -1,0 +1,50 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android-apk.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Download Spotify App Remote SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release download v0.8.0-appremote_v2.1.0-auth
+          --repo spotify/android-sdk
+          --pattern 'spotify-app-remote-release-*.aar'
+          --dir android/app/libs
+
+      - name: Signing key and Spotify client ID
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > android/app/radio.keystore
+          echo "spotify.clientId=$SPOTIFY_CLIENT_ID" > android/local.properties
+
+      - name: Build APK
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gta-radio-apk
+          path: android/app/build/outputs/apk/debug/*.apk

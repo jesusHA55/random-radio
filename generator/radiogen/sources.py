@@ -22,14 +22,14 @@ def headlines(feeds: list[str], limit: int) -> list[str]:
 
 
 def portfolio_snapshot() -> dict | None:
-    """Reads PORTFOLIO_SOURCE (a local JSON path or an https URL).
+    """Reads PORTFOLIO_SOURCE: a local JSON path, or an http(s) URL (e.g. the Mosa Capital app on localhost).
 
     Expected shape: see data/portfolio.example.json. Returns None if not configured.
     """
     src = os.environ.get("PORTFOLIO_SOURCE", "").strip()
     if not src:
         return None
-    if src.startswith("https://"):
+    if src.startswith(("http://", "https://")):
         resp = requests.get(src, timeout=20)
         resp.raise_for_status()
         return resp.json()
