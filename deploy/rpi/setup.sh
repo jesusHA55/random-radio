@@ -50,7 +50,7 @@ sudo systemctl enable --now radiogen.timer
 
 if command -v tailscale >/dev/null; then
   echo "Serving $GEN/dist on your tailnet over HTTPS…"
-  sudo tailscale serve --bg "$GEN/dist"
+  sudo tailscale serve --bg --set-path /radio "$GEN/dist"
   tailscale serve status
 else
   echo ">> Tailscale not installed: see README section 'Serving the content'."

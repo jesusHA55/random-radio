@@ -61,9 +61,11 @@ nano generator/config/stations.yaml
 into the Pi's `.env`. Alternatively, SSH in with `ssh -L 8888:127.0.0.1:8888 pi@<pi>` and run it on the Pi,
 then open the printed URL in your local browser.
 
-**Portfolio:** if the Mosa Capital app on the Pi exposes JSON, point `PORTFOLIO_SOURCE` at it,
-e.g. `http://localhost:PORT/...`. It must match the shape of `data/portfolio.example.json`
-(or adapt `radiogen/sources.py`). A file path works too.
+**Portfolio:** `PORTFOLIO_SOURCE=oploc:~/opportunity-locator` (the default) reads the Mosa Capital
+figures straight from the opportunity-locator app, using its own read-only summary (`python -m oploc.home`,
+which never touches the network or IBKR). That gives each book's day and since-start return vs its
+benchmark, the market-cycle reading, and the daily market rundown for US, EU and JP.
+A JSON file or URL also works (shape: `data/portfolio.example.json`).
 
 Test runs:
 
@@ -82,7 +84,7 @@ no port forwarding, and you get HTTPS for free.
    before running `setup.sh`, so the script can run `tailscale serve`.
 2. Install the Tailscale app on each phone. Friends use their own Tailscale accounts: in the admin console,
    **Share** the Pi machine with them (free, and they only see the Pi).
-3. In GTA Radio, set the content URL to `https://<pi-name>.<your-tailnet>.ts.net`. No token is needed.
+3. In GTA Radio, set the content URL to `https://<pi-name>.<your-tailnet>.ts.net/radio`. No token is needed.
 
 Phones only contact the Pi during the daily sync, and the clips are stored on the phone. While driving,
 only Spotify needs the network.
