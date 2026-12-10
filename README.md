@@ -56,10 +56,9 @@ nano generator/.env             # OPENROUTER_API_KEY, Spotify, ElevenLabs
 nano generator/config/stations.yaml
 ```
 
-**Spotify refresh token:** the one-time login needs a browser, so run it on any computer that has one:
-`cd generator && uv run radiogen-spotify-login`, then copy the printed `SPOTIFY_REFRESH_TOKEN`
-into the Pi's `.env`. Alternatively, SSH in with `ssh -L 8888:127.0.0.1:8888 pi@<pi>` and run it on the Pi,
-then open the printed URL in your local browser.
+**Spotify refresh token:** run `cd ~/random-radio/generator && ~/.local/bin/uv run radiogen-spotify-login`
+over normal SSH. It prints a link; open it on your computer, approve, then paste back the address the
+browser lands on (an error page at `127.0.0.1:8888`, which is expected). The token is saved to `.env` for you.
 
 **Portfolio:** `PORTFOLIO_SOURCE=oploc:~/opportunity-locator` (the default) reads the Mosa Capital
 figures straight from the opportunity-locator app, using its own read-only summary (`python -m oploc.home`,

@@ -8,12 +8,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import http.server
 import os
 import secrets
 import urllib.parse
-import webbrowser
 from dataclasses import dataclass
+from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
@@ -77,9 +76,13 @@ def playlist_tracks(playlist_id: str) -> list[Track]:
 
 
 def login_main() -> None:
-    """Run once: opens the browser, catches the redirect, prints the refresh token."""
-    load_dotenv()
-    client_id = os.environ["SPOTIFY_CLIENT_ID"]
+    """Run once. Prints a link; you approve in any browser, paste back the address it lands on,
+    and the refresh token is written into .env for you. Works over plain SSH (no tunnel needed)."""
+    env_path = Path(__file__).resolve().parent.parent / ".env"
+    load_dotenv(env_path)
+    client_id = os.environ.get("SPOTIFY_CLIENT_ID", "").strip()
+    if not client_id:
+        raise SystemExit(f"Set SPOTIFY_CLIENT_ID in {env_path} first.")
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(16)
@@ -92,42 +95,41 @@ def login_main() -> None:
         "code_challenge": challenge,
         "state": state,
     }
-    result: dict[str, str] = {}
-
-    class Handler(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):  # noqa: N802
-            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            if q.get("state", [""])[0] == state and "code" in q:
-                result["code"] = q["code"][0]
-                body = b"Spotify login done. You can close this tab."
-            else:
-                body = b"Login failed (state mismatch or missing code)."
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-
-    server = http.server.HTTPServer(("127.0.0.1", 8888), Handler)
     url = "https://accounts.spotify.com/authorize?" + urllib.parse.urlencode(params)
-    webbrowser.open(url)
-    print(f"Open this link in your browser (over SSH, use `ssh -L 8888:127.0.0.1:8888 …`):\n\n{url}\n")
-    print("Waiting for Spotify login…")
-    while "code" not in result:
-        server.handle_request()
+    print(
+        "\n1. Open this link in a browser on your computer (copy all of it, it's one long line):\n\n"
+        f"{url}\n\n"
+        "2. Log in to Spotify and click Agree.\n"
+        "3. The browser then shows an error page like \"This site can't be reached\". That's expected.\n"
+        "   Copy the FULL address from the address bar (it starts with http://127.0.0.1:8888/callback?code=)\n"
+    )
+    while True:
+        pasted = input("4. Paste that address here and press Enter: ").strip()
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(pasted).query)
+        if "error" in q:
+            raise SystemExit(f"Spotify returned an error: {q['error'][0]}")
+        if q.get("state", [""])[0] != state or "code" not in q:
+            print("   That doesn't look like the right address (missing code, or it's from an older attempt). Try again.")
+            continue
+        break
 
     resp = requests.post(
         "https://accounts.spotify.com/api/token",
         data={
             "grant_type": "authorization_code",
-            "code": result["code"],
+            "code": q["code"][0],
             "redirect_uri": REDIRECT_URI,
             "client_id": client_id,
             "code_verifier": verifier,
         },
         timeout=20,
     )
-    resp.raise_for_status()
-    print("\nAdd this line to generator/.env:\n")
-    print(f"SPOTIFY_REFRESH_TOKEN={resp.json()['refresh_token']}")
+    if resp.status_code != 200:
+        raise SystemExit(f"Token exchange failed ({resp.status_code}): {resp.text[:300]}")
+    token = resp.json()["refresh_token"]
+
+    lines = env_path.read_text().splitlines() if env_path.exists() else []
+    lines = [ln for ln in lines if not ln.startswith("SPOTIFY_REFRESH_TOKEN=")]
+    lines.append(f"SPOTIFY_REFRESH_TOKEN={token}")
+    env_path.write_text("\n".join(lines) + "\n")
+    print(f"\nDone: refresh token saved in {env_path}. You never need to do this again.")
