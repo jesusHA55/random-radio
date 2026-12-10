@@ -24,6 +24,10 @@ class SpotifyController(private val appContext: Context) {
 
     val isConnected: Boolean get() = remote?.isConnected == true
 
+    /** Why the last connect() failed, as reported by the Spotify SDK. */
+    var lastError: Throwable? = null
+        private set
+
     /**
      * showAuth = true must be called once from an Activity so the user can approve the app.
      * After that the background service can reconnect with showAuth = false.
@@ -38,11 +42,14 @@ class SpotifyController(private val appContext: Context) {
             SpotifyAppRemote.connect(context, params, object : Connector.ConnectionListener {
                 override fun onConnected(appRemote: SpotifyAppRemote) {
                     remote = appRemote
+                    lastError = null
                     if (cont.isActive) cont.resume(true)
                 }
 
                 override fun onFailure(error: Throwable) {
                     remote = null
+                    lastError = error
+                    android.util.Log.w("GtaRadio", "Spotify connect failed", error)
                     if (cont.isActive) cont.resume(false)
                 }
             })
@@ -58,6 +65,24 @@ class SpotifyController(private val appContext: Context) {
         remote?.let { SpotifyAppRemote.disconnect(it) }
         remote = null
     }
+}
+
+/** Spotify SDK error -> what the user should check. */
+fun explainSpotifyError(e: Throwable?): String {
+    val name = e?.javaClass?.simpleName ?: "Unknown"
+    val msg = e?.message.orEmpty()
+    val hint = when {
+        name == "CouldNotFindSpotifyApp" -> "The Spotify app isn't installed (or isn't visible to this app)."
+        name == "NotLoggedInException" -> "Open the Spotify app and log in."
+        name == "UnsupportedFeatureVersionException" -> "Update the Spotify app."
+        name == "OfflineModeException" -> "Spotify is in offline mode: turn it off."
+        name == "UserNotAuthorizedException" || msg.contains("AUTHENTICATION", true) || msg.contains("INVALID_CLIENT", true) ->
+            "Spotify refused this app. In the Spotify developer dashboard check: Android package com.gtaradio with " +
+                "the right SHA-1, redirect URI gtaradio://callback, your account under User Management, " +
+                "and that 'Android' is ticked under 'Which API/SDKs are you planning to use'."
+        else -> "Unexpected Spotify error."
+    }
+    return "$hint\n\n[$name] $msg\nClient ID: ${BuildConfig.SPOTIFY_CLIENT_ID.take(6)}…"
 }
 
 private suspend fun <T> CallResult<T>.awaitResult(): T = suspendCancellableCoroutine { cont ->

@@ -69,11 +69,10 @@ class MainActivity : AppCompatActivity() {
                 val sp = SpotifyController(applicationContext)
                 val ok = sp.connect(this@MainActivity, showAuth = true)
                 sp.disconnect()
-                status.text = if (ok) "Spotify connected ✔" else
-                    "Spotify connection failed: is the Spotify app installed and logged in to a Premium account?"
+                status.text = if (ok) "Spotify connected ✔" else "Spotify connection failed.\n" + explainSpotifyError(sp.lastError)
             }
         }
-        status = label("")
+        status = label("").apply { setTextIsSelectable(true) }
         nowPlaying = label("").apply { textSize = 18f; setPadding(0, 30, 0, 10) }
 
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
