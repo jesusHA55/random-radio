@@ -221,7 +221,8 @@ def daily_lines(
             f"- weather: {counts.get('weather', 2)} weather-and-traffic bits read by {reader}, for the cities "
             "where this station's listeners live. Each bit covers all of these cities. The weather must match "
             "this forecast (round numbers, said the way a person would). The traffic part is obviously absurd, "
-            "invented comedy (a goat convoy, a parade of tiny cars), never a real-sounding incident:\n"
+            "invented comedy that comes from this host's own world and obsessions (never a real-sounding "
+            "incident); every bit invents a different kind of traffic chaos:\n"
             + json.dumps(weather, ensure_ascii=False)
         )
     else:
