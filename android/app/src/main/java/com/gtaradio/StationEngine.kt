@@ -84,8 +84,11 @@ class StationEngine(
         var songsSinceBreak = 0
         var nextBreakAt = Random.nextInt(2, 5)
 
-        // Tuning in: station ident first, like flipping the dial in the game.
-        playClip(st, pick(st.pools["idents"]), "On air")
+        // Tuning in, like flipping the dial in the game: you land in the middle of a song that was
+        // "already playing", then the host IDs the station.
+        val firstTrack = deck[deckPos++]
+        playSong(st, firstTrack, startAtMs = (firstTrack.durationMs * Random.nextDouble(0.25, 0.65)).toLong())
+        playClip(st, pick(st.pools["idents"]), "Station ID")
 
         while (scope.isActive) {
             if (deckPos >= deck.size) { deck = st.tracks.shuffled(); deckPos = 0 }
@@ -112,13 +115,14 @@ class StationEngine(
         if (Random.nextFloat() < 0.5f) playClip(st, pick(st.pools["idents"]), "Station ID")
         val options = buildList {
             add("ads" to 30); add("news" to 25); add("portfolio" to 25); add(timeSlot() to 20); add("quips" to 15)
+            add("weather" to 20)
         }.filter { (pool, _) -> !st.pools[pool].isNullOrEmpty() }
         if (options.isEmpty()) return
         repeat(if (Random.nextFloat() < 0.3f) 2 else 1) {
             val pool = weighted(options)
             val label = when (pool) {
                 "ads" -> "Commercial break"; "news" -> "The news"; "portfolio" -> "Market update"
-                "quips" -> "On the mic"; else -> "Talk"
+                "quips" -> "On the mic"; "weather" -> "Weather and traffic"; else -> "Talk"
             }
             playClip(st, pick(st.pools[pool]), label)
         }
@@ -133,12 +137,13 @@ class StationEngine(
         phase = Phase.IDLE
     }
 
-    private suspend fun playSong(st: Station, track: Track) {
+    private suspend fun playSong(st: Station, track: Track, startAtMs: Long = 0) {
         paused.first { !it }
         phase = Phase.SONG
         skipSong = false
         onUpdate(NowPlaying(track.name, "${track.artists} · ${st.name}"))
         runCatching { spotify.play(track.uri) }.onFailure { phase = Phase.IDLE; return }
+        if (startAtMs > 0) runCatching { spotify.seekTo(startAtMs) }
         delay(1500)
         // Spotify may relink a track to a regional version with a different URI: follow what it actually plays.
         val playingUri = spotify.playerState()?.track?.uri ?: track.uri

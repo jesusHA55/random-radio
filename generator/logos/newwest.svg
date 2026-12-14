@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+<circle cx="60" cy="60" r="58" fill="#F08A3C"/>
+<text x="60" y="63" text-anchor="middle" font-family="Arial Black, DejaVu Sans, sans-serif" font-weight="bold" font-size="32" fill="#1b1208">NW</text>
+<rect x="34" y="71" width="52" height="19" rx="3" fill="#1b1208"/>
+<text x="60" y="86" text-anchor="middle" font-family="Arial Black, DejaVu Sans, sans-serif" font-weight="bold" font-size="13" fill="#F08A3C">97.3</text>
+</svg>

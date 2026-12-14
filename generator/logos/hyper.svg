@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+<circle cx="60" cy="60" r="58" fill="#E06C9F"/>
+<g transform="translate(60 66) skewX(-12)">
+<text x="3" y="0" text-anchor="middle" font-family="Arial Black, DejaVu Sans, sans-serif" font-weight="bold" font-style="italic" font-size="27" fill="#fde6f0">hyper</text>
+<text x="0" y="0" text-anchor="middle" font-family="Arial Black, DejaVu Sans, sans-serif" font-weight="bold" font-style="italic" font-size="27" fill="#2a0b1a">hyper</text></g>
+<text x="60" y="90" text-anchor="middle" font-family="Arial, DejaVu Sans, sans-serif" font-weight="bold" font-size="12" fill="#2a0b1a">FM</text>
+</svg>

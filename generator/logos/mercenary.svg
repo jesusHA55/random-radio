@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+<circle cx="60" cy="60" r="58" fill="#C0563B"/>
+<polygon points="60,18 67,39 89,39 71,52 78,73 60,60 42,73 49,52 31,39 53,39" fill="#f3e3c8"/>
+<text x="60" y="91" text-anchor="middle" font-family="Impact, DejaVu Sans Condensed, DejaVu Sans, sans-serif" font-weight="bold" font-size="18" fill="#f3e3c8">LIBERTY</text>
+<text x="60" y="106" text-anchor="middle" font-family="Courier New, DejaVu Sans Mono, monospace" font-weight="bold" font-size="11" fill="#f3e3c8">1776 AM</text>
+</svg>

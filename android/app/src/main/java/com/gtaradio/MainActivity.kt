@@ -116,7 +116,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadStations() {
-        ui = ui.copy(stations = repo.stations(), contentDate = repo.manifest()?.date?.ifEmpty { null })
+        val stations = repo.stations()
+        ui = ui.copy(
+            stations = stations,
+            contentDate = repo.manifest()?.date?.ifEmpty { null },
+            logos = stations.mapNotNull { st -> repo.logoFile(st)?.let { st.id to it.path } }.toMap(),
+        )
     }
 
     /**

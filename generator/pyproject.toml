@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Free on-device voice for the daily segments (used on the Pi): uv sync --extra local-tts
-local-tts = ["kokoro-onnx>=0.6", "soundfile>=0.12"]
+# Pi-only extras: free on-device voices (Kokoro) and station-logo rendering. uv sync --extra local-tts
+local-tts = ["kokoro-onnx>=0.6", "soundfile>=0.12", "cairosvg>=2.7"]
 
 [project.scripts]
 radiogen = "radiogen.build:main"

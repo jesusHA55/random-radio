@@ -33,7 +33,7 @@ def evergreen_lines(station: dict) -> EvergreenLines:
 
 
 def daily_lines(station: dict) -> DailyLines:
-    return DailyLines(news=["News bit."], portfolio=["Portfolio bit."], ads=["Buy Glorp."])
+    return DailyLines(news=["News bit."], portfolio=["Portfolio bit."], ads=["Buy Glorp."], weather=["Sunny-ish."])
 
 
 def quip_lines(station: dict) -> "QuipLines":

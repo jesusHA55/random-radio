@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+<circle cx="60" cy="60" r="58" fill="#26215C"/>
+<path d="M26 42 A42 42 0 0 1 94 42" fill="none" stroke="#8E7CF0" stroke-width="2"/>
+<path d="M35 48 A31 31 0 0 1 85 48" fill="none" stroke="#8E7CF0" stroke-width="2"/>
+<text x="60" y="88" text-anchor="middle" font-family="Courier New, DejaVu Sans Mono, monospace" font-size="46" fill="#CECBF6">Ø</text>
+<text x="60" y="106" text-anchor="middle" font-family="Courier New, DejaVu Sans Mono, monospace" font-size="10" fill="#8E7CF0">7 4 9 2</text>
+</svg>

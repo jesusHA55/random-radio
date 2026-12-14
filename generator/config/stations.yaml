@@ -41,7 +41,7 @@ stations:
         is 'a jolly good show'. I shall not."). Reads the Mosa Capital market report like the shipping
         forecast. Never gives advice.
     ads_voice: "bf_emma"                   # commercials: a different Kokoro voice, like real radio ads
-    segments: [portfolio, news, ads]
+    segments: [portfolio, news, ads, weather]
 
   - id: mercenary
     name: "Liberty Contract Radio 1776 AM"
@@ -65,7 +65,7 @@ stations:
       Over-the-top products for preppers, ex-soldiers and boomers: gold coins, tactical everything,
       bunker timeshares, survival food buckets, knee braces, lawyers for contract disputes in foreign
       jurisdictions, a cologne called Collateral. All invented brands.
-    segments: [news, portfolio, ads]
+    segments: [news, portfolio, ads, weather]
 
   - id: zero
     name: "Station Zero"
@@ -93,7 +93,7 @@ stations:
       hotline and a loyalty card, almond water by the case, exit guides for anyone stuck in the Backrooms
       ("level 0 to level 1 in under a week or your money back"), mirror covering services, shortwave
       radios that only receive. All invented, spoken like late-night local radio ads.
-    segments: [news, portfolio, ads]
+    segments: [news, portfolio, ads, weather]
 
   - id: newwest
     name: "New West 97.3"
@@ -117,7 +117,7 @@ stations:
       Products for tired 40-year-olds and their kids: orthopedic sneakers that look fresh, a hairline
       restoration service, a dad-friendly slang translator app, barbecue sauce, a mobile car-detailing
       service, a lawyer for when your son goes viral, a mattress for "grown man back". All invented.
-    segments: [news, portfolio, ads]
+    segments: [news, portfolio, ads, weather]
 
   - id: frank
     name: "KFRANK: Installation Nineteen Lounge"
@@ -146,7 +146,7 @@ stations:
       intercom announcements to nobody, garbled transmissions he picked up overnight (now and then the
       Colonel on Liberty Contract Radio or the numbers lady on Station Zero), lonely little musings,
       self-diagnostics read aloud, and showbiz jokes that died in 1961.
-    segments: [news, portfolio, ads]
+    segments: [news, portfolio, ads, weather]
 
   - id: hyper
     name: "Hyper FM"
@@ -170,7 +170,7 @@ stations:
       feelings into NFTs, AI life coaches for your houseplants, a subscription for vibes, crypto for
       dogs, a 96-hour non-stop rave on a decommissioned oil rig, a silent disco in a salt mine, a
       festival where the headliner is announced after you die. All invented brands and events.
-    segments: [news, portfolio, ads]
+    segments: [news, portfolio, ads, weather]
 
   - id: regal
     name: "Regal FM"
@@ -202,7 +202,7 @@ stations:
     quips_brief: >
       His bewildered, grandiose observations on the modern world compared with the 16th century, and
       on his favourite pieces of music. Each one a little decree, complaint or royal anecdote.
-    segments: [news, portfolio, ads]
+    segments: [news, portfolio, ads, weather]
 
 # Script writing via OpenRouter. One-off lines (songs, IDs, greetings, quips) use `model`;
 # the daily news/portfolio/ads use `daily_model` (empty = same as `model`).
@@ -219,6 +219,10 @@ tts:
   daily_engine: local                 # news/portfolio/ads: "local" (free Kokoro on the Pi) or "elevenlabs"
   local_speed: 1.0
 
+# Today's forecast for the listeners' cities (Open-Meteo), read in the breaks with made-up traffic.
+weather:
+  cities: [Barcelona, Aix-en-Provence, Tübingen]
+
 news:
   feeds:
     - https://feeds.bbci.co.uk/news/world/rss.xml
@@ -230,6 +234,7 @@ daily_counts:
   news: 3          # rewritten daily
   portfolio: 3     # rewritten daily
   ads: 2           # rewritten daily
+  weather: 2       # rewritten daily (weather + made-up traffic for weather.cities)
   quips: 20        # general between-song quips, written once (only for playlists over song_lines.threshold)
   idents: 4        # written once per host persona
   time_of_day: 3   # written once per host persona, per slot: morning, afternoon, evening, night

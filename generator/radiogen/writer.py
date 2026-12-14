@@ -68,6 +68,7 @@ class DailyLines(BaseModel):
     news: list[str]
     portfolio: list[str]
     ads: list[str]
+    weather: list[str]
 
 
 def _system(station: dict, language: str) -> str:
@@ -181,7 +182,8 @@ def _daily_system(station: dict, language: str) -> str:
 
 
 def daily_lines(
-    station: dict, language: str, counts: dict, today: str, news: list[str], portfolio: dict | None
+    station: dict, language: str, counts: dict, today: str, news: list[str], portfolio: dict | None,
+    weather: list[dict] | None = None,
 ) -> DailyLines | None:
     segs = set(station.get("segments", []))
     desk = station.get("newsreader")
@@ -214,4 +216,14 @@ def daily_lines(
         )
     else:
         parts.append("- portfolio: return an empty list.")
+    if "weather" in segs and weather:
+        parts.append(
+            f"- weather: {counts.get('weather', 2)} weather-and-traffic bits read by {reader}, for the cities "
+            "where this station's listeners live. Each bit covers all of these cities. The weather must match "
+            "this forecast (round numbers, said the way a person would). The traffic part is obviously absurd, "
+            "invented comedy (a goat convoy, a parade of tiny cars), never a real-sounding incident:\n"
+            + json.dumps(weather, ensure_ascii=False)
+        )
+    else:
+        parts.append("- weather: return an empty list.")
     return _call(_daily_system(station, language), "\n".join(parts), DailyLines, model=SETTINGS["daily_model"])

@@ -62,6 +62,7 @@ class SpotifyController(private val appContext: Context) {
 
     suspend fun play(uri: String) { remote?.playerApi?.play(uri)?.awaitResult() }
     suspend fun playerState(): PlayerState? = runCatching { remote?.playerApi?.playerState?.awaitResult() }.getOrNull()
+    suspend fun seekTo(ms: Long) { remote?.playerApi?.seekTo(ms)?.awaitResult() }
     fun pause() { remote?.playerApi?.pause() }
     fun resume() { remote?.playerApi?.resume() }
 

@@ -39,7 +39,9 @@ CACHE = CACHE_DIR / "lines.json"
 PREVIEW = CACHE_DIR / "preview.json"
 BATCH = 25
 EVERGREEN = ["idents", "morning", "afternoon", "evening", "night"]
-DAILY = ["news", "portfolio", "ads"]
+DAILY = ["news", "portfolio", "ads", "weather"]
+LOGOS_SRC = Path(__file__).resolve().parent.parent / "logos"
+BADGE_COLORS = ["#E8B44A", "#C0563B", "#8E7CF0", "#F08A3C", "#4FB3A6", "#5B9BE6", "#E06C9F", "#9CC85B"]
 
 
 def clip(text: str, voice: tuple) -> dict:
@@ -72,7 +74,34 @@ def voices_for(station: dict, tts_cfg: dict) -> dict[str, tuple]:
     else:
         daily = main
     ads = local(station["ads_voice"], station.get("ads_speed")) if station.get("ads_voice") else daily
-    return {"main": main, "news": daily, "portfolio": daily, "ads": ads}
+    return {"main": main, "news": daily, "portfolio": daily, "ads": ads, "weather": daily}
+
+
+def station_logo(station: dict) -> str | None:
+    """Render logos/<id>.svg (or an automatic initials badge) to dist/logos/<id>-<hash>.png.
+    Returns the manifest path, or None if no SVG renderer is installed (the app then draws initials)."""
+    src = LOGOS_SRC / f"{station['id']}.svg"
+    if src.exists():
+        svg = src.read_text()
+    else:
+        words = [w for w in station["name"].replace(":", " ").split() if w[:1].isalpha()]
+        initials = "".join(w[0].upper() for w in words[:2]) or "FM"
+        color = station.get("color") or BADGE_COLORS[int(hashlib.sha1(station["id"].encode()).hexdigest(), 16) % len(BADGE_COLORS)]
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">'
+               f'<circle cx="60" cy="60" r="58" fill="{color}"/>'
+               f'<text x="60" y="73" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="bold" '
+               f'font-size="36" fill="#15141B">{initials}</text></svg>')
+    name = f"logos/{station['id']}-{hashlib.sha1(svg.encode()).hexdigest()[:10]}.png"
+    out = DIST / name
+    if not out.exists():
+        try:
+            import cairosvg
+        except Exception:
+            print("  ! cairosvg not installed: no station logo (uv sync --extra local-tts)")
+            return None
+        out.parent.mkdir(parents=True, exist_ok=True)
+        cairosvg.svg2png(bytestring=svg.encode(), write_to=str(out), output_width=256, output_height=256)
+    return name
 
 
 def persona_key(station: dict, language: str) -> str:
@@ -123,6 +152,9 @@ def main() -> None:
         writer.configure(cfg.get("writer", {}))
         news = sources.headlines(cfg["news"]["feeds"], cfg["news"]["max_headlines"])
         portfolio = sources.portfolio_snapshot()
+    cities = (cfg.get("weather") or {}).get("cities") or []
+    forecast = ([{"city": c, "sky": "sunny", "high_c": 20, "low_c": 10} for c in cities] if args.mock
+                else sources.weather(cities, CACHE_DIR) if cities else [])
 
     stations = [
         s for s in cfg["stations"]
@@ -176,12 +208,12 @@ def main() -> None:
         if args.reuse_daily and st_cache.get("daily"):
             from .writer import DailyLines
             print("  keeping the current news / portfolio / ads")
-            daily = DailyLines(**st_cache["daily"])
+            daily = DailyLines(**{"weather": [], **st_cache["daily"]})
         else:
             print("  writing today's news / portfolio / ads")
             daily = (
                 backend.daily_lines(station) if args.mock
-                else writer.daily_lines(station, language, counts, today.isoformat(), news, portfolio)
+                else writer.daily_lines(station, language, counts, today.isoformat(), news, portfolio, forecast)
             )
         if daily:
             st_cache["daily"] = daily.model_dump()
@@ -189,7 +221,7 @@ def main() -> None:
         elif st_cache.get("daily"):
             print("  ! couldn't write today's segments: replaying the last ones")
             from .writer import DailyLines
-            daily = DailyLines(**st_cache["daily"])
+            daily = DailyLines(**{"weather": [], **st_cache["daily"]})
 
         out_tracks = []
         lined_ids = {t.id for t in lined}
@@ -207,7 +239,8 @@ def main() -> None:
             pools["quips"] = [clip(x, voice) for x in st_cache.get("quips") or []]
         pools |= {p: [clip(x, voices[p]) for x in (getattr(daily, p) if daily else [])] for p in DAILY}
         stations_out.append(
-            {"id": sid, "name": station["name"], "host": station["host"]["name"], "tracks": out_tracks, "pools": pools}
+            {"id": sid, "name": station["name"], "host": station["host"]["name"], "logo": station_logo(station),
+             "tracks": out_tracks, "pools": pools}
         )
         # priority decides what ElevenLabs voices first when credits are short: IDs/greetings, then songs
         for pool, clips in pools.items():
@@ -279,6 +312,10 @@ def main() -> None:
     if not args.station and AUDIO.exists():
         for p in AUDIO.glob("*.mp3"):
             if f"audio/{p.name}" not in needed:
+                p.unlink()
+        logos = {st["logo"] for st in stations_out if st.get("logo")}
+        for p in (DIST / "logos").glob("*.png"):
+            if f"logos/{p.name}" not in logos:
                 p.unlink()
 
     DIST.mkdir(exist_ok=True)

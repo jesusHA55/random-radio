@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+<circle cx="60" cy="60" r="58" fill="#E8B44A"/><circle cx="60" cy="60" r="50" fill="none" stroke="#5a3d0a" stroke-width="2"/>
+<polyline points="30,74 44,66 54,70 68,52 78,58 90,40" fill="none" stroke="#5a3d0a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="60" y="95" text-anchor="middle" font-family="Georgia, DejaVu Serif, serif" font-size="17" fill="#5a3d0a">Capital</text>
+<text x="60" y="36" text-anchor="middle" font-family="Georgia, DejaVu Serif, serif" font-size="10.5" fill="#5a3d0a">gains radio</text>
+</svg>

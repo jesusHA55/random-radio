@@ -1,6 +1,11 @@
 package com.gtaradio
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -97,6 +102,7 @@ data class UiState(
     val spotifyBusy: Boolean = false,
     val spotifyStatus: String = "",
     val lastCrash: String? = null,
+    val logos: Map<String, String> = emptyMap(), // station id -> local logo file
 )
 
 class UiActions(
@@ -129,6 +135,8 @@ fun stationAccent(id: String): Color = when (id) {
     "zero" -> Color(0xFF8E7CF0)
     "newwest" -> Color(0xFFF08A3C)
     "frank" -> Color(0xFF4FB3A6)
+    "hyper" -> Color(0xFFE06C9F)
+    "regal" -> Color(0xFFD04A6B)
     else -> palette[abs(id.hashCode()) % palette.size]
 }
 
@@ -207,7 +215,9 @@ private fun HomeScreen(s: UiState, a: UiActions, onSettings: () -> Unit) {
                 )
             }
             items(s.stations, key = { it.id }) { st ->
-                StationRow(st, selected = st.id == s.currentId, onAir = s.playing && st.id == s.currentId) { a.tune(st) }
+                StationRow(st, s.logos[st.id], selected = st.id == s.currentId, onAir = s.playing && st.id == s.currentId) {
+                    a.tune(st)
+                }
             }
         }
     }
@@ -290,6 +300,10 @@ private fun NowPlayingCard(s: UiState, current: Station?, a: UiActions) {
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (current != null) {
+                        StationBadge(current, s.logos[current.id], 44.dp)
+                        Spacer(Modifier.width(12.dp))
+                    }
                     Text(
                         (current?.name ?: "Off air").uppercase(),
                         style = MaterialTheme.typography.labelLarge, color = accent,
@@ -351,19 +365,14 @@ private fun NowPlayingCard(s: UiState, current: Station?, a: UiActions) {
 }
 
 @Composable
-private fun StationRow(st: Station, selected: Boolean, onAir: Boolean, onClick: () -> Unit) {
+private fun StationRow(st: Station, logo: String?, selected: Boolean, onAir: Boolean, onClick: () -> Unit) {
     val accent = stationAccent(st.id)
     val container by animateColorAsState(
         if (selected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface, tween(300), label = "row",
     )
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = container)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(50.dp).clip(RoundedCornerShape(14.dp)).background(accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(monogram(st.name), color = Color.Black, fontWeight = FontWeight.Black, fontSize = 18.sp)
-            }
+            StationBadge(st, logo, 52.dp)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(st.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -376,6 +385,24 @@ private fun StationRow(st: Station, selected: Boolean, onAir: Boolean, onClick: 
                 onAir -> EqualizerBars(accent)
                 selected -> Text("PAUSED", style = MaterialTheme.typography.labelSmall, color = accent)
             }
+        }
+    }
+}
+
+/** The station's round logo from the Pi, or its initials in the station colour until one is downloaded. */
+@Composable
+fun StationBadge(st: Station, logoPath: String?, size: Dp) {
+    val bitmap = remember(logoPath) {
+        logoPath?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
+    }
+    if (bitmap != null) {
+        Image(bitmap, contentDescription = null, modifier = Modifier.size(size).clip(CircleShape))
+    } else {
+        Box(
+            Modifier.size(size).clip(CircleShape).background(stationAccent(st.id)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(monogram(st.name), color = Color.Black, fontWeight = FontWeight.Black, fontSize = (size.value * 0.34f).sp)
         }
     }
 }

@@ -28,11 +28,15 @@ data class Track(
 data class Station(
     val id: String, val name: String, val host: String,
     val tracks: List<Track>, val pools: Map<String, List<Clip>>,
+    val logo: String? = null, // e.g. "logos/capital-1a2b3c.png"
 )
 data class RadioManifest(val date: String, val stations: List<Station>) {
     fun allClips(): List<Clip> = stations.flatMap { st ->
         st.tracks.flatMap { it.intros + it.outros } + st.pools.values.flatten()
     }
+
+    /** Every file the phone needs: voice clips and station logos. */
+    fun allFiles(): Set<String> = allClips().map { it.file }.toSet() + stations.mapNotNull { it.logo }
 
     companion object {
         fun parse(json: String): RadioManifest {
@@ -57,7 +61,10 @@ data class RadioManifest(val date: String, val stations: List<Station>) {
                     }
                     val poolsObj = s.getJSONObject("pools")
                     val pools = poolsObj.keys().asSequence().associateWith { clips(poolsObj, it) }
-                    Station(s.getString("id"), s.getString("name"), s.getString("host"), tracks, pools)
+                    Station(
+                        s.getString("id"), s.getString("name"), s.getString("host"), tracks, pools,
+                        s.optString("logo").takeIf { it.isNotEmpty() && it != "null" },
+                    )
                 }
             }
             return RadioManifest(root.optString("date"), stations)
@@ -91,6 +98,7 @@ class ContentRepository(private val context: Context) {
 
     private companion object {
         val lock = Any()
+        val logoCache = HashMap<String, ByteArray>()
         var cached: RadioManifest? = null
         var cachedStamp: Pair<Long, Long>? = null
     }
@@ -109,6 +117,15 @@ class ContentRepository(private val context: Context) {
 
     fun stations(): List<Station> = manifest()?.stations.orEmpty()
 
+    /** The station's logo file, if it has one and it's been downloaded. */
+    fun logoFile(st: Station): File? = st.logo?.let { fileFor(Clip(it, "")) }
+
+    /** Logo bytes for Android Auto artwork (cached: the player asks for them a lot). */
+    fun logoBytes(st: Station): ByteArray? {
+        val f = logoFile(st) ?: return null
+        return synchronized(lock) { logoCache.getOrPut(f.path) { f.readBytes() } }
+    }
+
     /** Returns null if the file is missing or would resolve outside the content folder. */
     fun fileFor(clip: Clip): File? {
         val f = File(root, clip.file).canonicalFile
@@ -122,7 +139,7 @@ class ContentRepository(private val context: Context) {
         val manifest = RadioManifest.parse(json)
 
         var downloaded = 0
-        val wanted = manifest.allClips().map { it.file }.toSet()
+        val wanted = manifest.allFiles()
         for (path in wanted) {
             val dest = File(root, path).canonicalFile
             if (!dest.path.startsWith(root.canonicalPath + File.separator)) continue
@@ -137,9 +154,11 @@ class ContentRepository(private val context: Context) {
         val tmpManifest = File(root, "manifest.json.part").apply { writeText(json) }
         synchronized(lock) { tmpManifest.renameTo(manifestFile) }
 
-        // Remove clips that are no longer referenced.
-        File(root, "audio").listFiles()?.forEach { f ->
-            if ("audio/${f.name}" !in wanted) f.delete()
+        // Remove clips and logos that are no longer referenced.
+        for (dir in listOf("audio", "logos")) {
+            File(root, dir).listFiles()?.forEach { f ->
+                if ("$dir/${f.name}" !in wanted) f.delete()
+            }
         }
         "Synced ${manifest.date}: ${manifest.stations.size} stations, $downloaded new clips"
     }

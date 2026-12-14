@@ -42,12 +42,13 @@ object Library {
                 .build()
         ).build()
 
-    fun station(st: Station): MediaItem = MediaItem.Builder()
+    fun station(st: Station, artwork: ByteArray? = null): MediaItem = MediaItem.Builder()
         .setMediaId(st.id)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(st.name)
                 .setArtist(st.host)
+                .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
@@ -78,7 +79,7 @@ class RadioPlayer(
     override fun getState(): State {
         val items = stations.mapIndexed { i, st ->
             val b = MediaItemData.Builder(st.id)
-                .setMediaItem(Library.station(st))
+                .setMediaItem(Library.station(st, repo.logoBytes(st)))
                 .setIsSeekable(false)
                 .setIsDynamic(true)
                 .setDurationUs(C.TIME_UNSET)
@@ -86,6 +87,7 @@ class RadioPlayer(
             if (i == index && np != null) {
                 b.setMediaMetadata(
                     MediaMetadata.Builder().setTitle(np.title).setArtist(np.subtitle)
+                        .setArtworkData(repo.logoBytes(st), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                         .setStation(st.name).setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION).build()
                 )
             }
@@ -232,7 +234,7 @@ class RadioService : MediaLibraryService() {
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
             page: Int, pageSize: Int, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            val items = if (parentId == Library.ROOT) repo.stations().map(Library::station) else emptyList()
+            val items = if (parentId == Library.ROOT) repo.stations().map { Library.station(it, repo.logoBytes(it)) } else emptyList()
             return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
         }
 
@@ -241,7 +243,7 @@ class RadioService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<MediaItem>> {
             val st = repo.stations().firstOrNull { it.id == mediaId }
                 ?: return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
-            return Futures.immediateFuture(LibraryResult.ofItem(Library.station(st), null))
+            return Futures.immediateFuture(LibraryResult.ofItem(Library.station(st, repo.logoBytes(st)), null))
         }
 
         // Android Auto / controllers send bare media IDs; resolve them to full station items.
@@ -250,7 +252,7 @@ class RadioService : MediaLibraryService() {
         ): ListenableFuture<MutableList<MediaItem>> {
             val byId = repo.stations().associateBy { it.id }
             // Never drop an item: an unknown ID (e.g. mid-sync) still resolves to something playable.
-            val resolved = mediaItems.map { byId[it.mediaId]?.let(Library::station) ?: it }.toMutableList()
+            val resolved = mediaItems.map { m -> byId[m.mediaId]?.let { Library.station(it, repo.logoBytes(it)) } ?: m }.toMutableList()
             return Futures.immediateFuture(resolved)
         }
 
