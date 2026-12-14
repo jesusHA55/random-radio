@@ -33,7 +33,15 @@ def oploc_snapshot(oploc_dir: str, markets: tuple[str, ...] = ("us", "eu", "jp")
     its daily jobs saved: no network, no IBKR connection. Returned in a compact, percent-based form.
     """
     root = Path(oploc_dir).expanduser()
-    out: dict = {"name": "Mosa Capital", "note": "paper-trading books; 'simulated' ones are simulations", "markets": []}
+    import datetime as dt
+    today = dt.date.today()
+    out: dict = {
+        "name": "Mosa Capital",
+        "note": "paper-trading books; 'simulated' ones are simulations. 'today_pct' is the move on the "
+                "market's 'as_of' trading day: name that day, don't call it today unless it is.",
+        "today": today.isoformat(),
+        "markets": [],
+    }
     for m in markets:
         try:
             r = subprocess.run(
@@ -44,8 +52,10 @@ def oploc_snapshot(oploc_dir: str, markets: tuple[str, ...] = ("us", "eu", "jp")
         except Exception as exc:  # one market failing shouldn't silence the others
             print(f"  ! oploc {m}: {exc}")
             continue
+        lasts = sorted(b["last"] for b in d.get("books", []) if b.get("last"))
         market = {
             "market": m,
+            "as_of": lasts[-1] if lasts else (d.get("rundown") or {}).get("session"),
             "benchmark": d.get("benchmark"),
             "books": [
                 {
@@ -63,7 +73,11 @@ def oploc_snapshot(oploc_dir: str, markets: tuple[str, ...] = ("us", "eu", "jp")
             market["cycle"] = {"score_0_100": c.get("score"), "zone": c.get("zone"), "change_3m": c.get("change_3m")}
         if rd := d.get("rundown"):
             market["market_rundown"] = {"headline": rd.get("headline"), "watch": rd.get("watch", [])}
-        if ib := d.get("ibkr"):
+        ib = d.get("ibkr")
+        stale = ib and ib.get("last") and (today - dt.date.fromisoformat(ib["last"][:10])).days > 4
+        if stale:
+            print(f"  ! oploc {m}: IBKR paper account last updated {ib['last']}: left out as stale")
+        if ib and not stale:
             market["ibkr_paper_account"] = {"today_pct": _pct(ib.get("day")), "since_start_pct": _pct(ib.get("ret")),
                                             "spy_same_period_pct": _pct(ib.get("spy_ret"))}
         out["markets"].append(market)
