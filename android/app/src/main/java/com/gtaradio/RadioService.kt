@@ -13,6 +13,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -31,11 +32,18 @@ import kotlinx.coroutines.cancel
 object Library {
     const val ROOT = "root"
 
+    /** Asks Android Auto to show the stations as a grid of round logos instead of a text list. */
+    val gridExtras: Bundle = Bundle().apply {
+        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+    }
+
     fun root(): MediaItem = MediaItem.Builder()
         .setMediaId(ROOT)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle("Stations")
+                .setExtras(gridExtras)
                 .setIsBrowsable(true)
                 .setIsPlayable(false)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
@@ -228,7 +236,9 @@ class RadioService : MediaLibraryService() {
         override fun onGetLibraryRoot(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(Library.root(), params))
+            Futures.immediateFuture(
+                LibraryResult.ofItem(Library.root(), LibraryParams.Builder().setExtras(Library.gridExtras).build())
+            )
 
         override fun onGetChildren(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,

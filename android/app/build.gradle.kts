@@ -19,8 +19,8 @@ android {
         applicationId = "com.gtaradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${localProps.getProperty("spotify.clientId", "")}\"")
         buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"gtaradio://callback\"")
         // Spotify auth library: its login activity catches the redirect gtaradio://callback

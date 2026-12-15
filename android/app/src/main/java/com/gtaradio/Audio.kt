@@ -97,7 +97,25 @@ private suspend fun <T> CallResult<T>.awaitResult(): T = suspendCancellableCorou
 }
 
 /** Plays the host's voice clips (local mp3 files) and suspends until each one finishes. */
-class ClipPlayer(context: Context) {
+class ClipPlayer(private val context: Context) {
+    private var static: android.media.MediaPlayer? = null
+
+    /** A short burst of radio static, like turning the dial between stations. Fire and forget. */
+    fun tuningStatic() {
+        runCatching {
+            static?.release()
+            static = android.media.MediaPlayer.create(
+                context, R.raw.tuning_static,
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                0,
+            )?.apply {
+                setOnCompletionListener { it.release(); if (static === it) static = null }
+                start()
+            }
+        }
+    }
     private val exo = ExoPlayer.Builder(context)
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
@@ -133,5 +151,5 @@ class ClipPlayer(context: Context) {
     fun pause() = exo.pause()
     fun resume() = exo.play()
     fun stop() = exo.stop()
-    fun release() = exo.release()
+    fun release() { static?.release(); static = null; exo.release() }
 }

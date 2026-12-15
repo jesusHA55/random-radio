@@ -38,6 +38,7 @@ class StationEngine(
         job?.cancel()
         clips.stop()
         spotify.pause()
+        clips.tuningStatic()
         paused.value = false
         currentStationId = station.id
         job = scope.launch { run(station) }
