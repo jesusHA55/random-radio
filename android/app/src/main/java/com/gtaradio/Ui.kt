@@ -33,8 +33,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -188,13 +192,15 @@ fun RadioApp(s: UiState, a: UiActions) {
 @Composable
 private fun HomeScreen(s: UiState, a: UiActions, onSettings: () -> Unit) {
     val current = s.stations.firstOrNull { it.id == s.currentId }
-    LazyColumn(
-        Modifier.fillMaxSize().systemBarsPadding(),
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 104.dp),
+        modifier = Modifier.fillMaxSize().systemBarsPadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Header(s, onSettings) }
-        if (s.lastCrash != null) item {
+        item(span = { GridItemSpan(maxLineSpan) }) { Header(s, onSettings) }
+        if (s.lastCrash != null) item(span = { GridItemSpan(maxLineSpan) }) {
             Card(
                 onClick = onSettings,
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF3A1F24)),
@@ -205,17 +211,17 @@ private fun HomeScreen(s: UiState, a: UiActions, onSettings: () -> Unit) {
                 }
             }
         }
-        if (s.stations.isEmpty() || !s.spotifyConnected) item { SetupCard(s, a, onSettings) }
+        if (s.stations.isEmpty() || !s.spotifyConnected) item(span = { GridItemSpan(maxLineSpan) }) { SetupCard(s, a, onSettings) }
         if (s.stations.isNotEmpty()) {
-            item { NowPlayingCard(s, current, a) }
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) { NowPlayingCard(s, current, a) }
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     "Stations", style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(top = 8.dp, start = 4.dp),
                 )
             }
             items(s.stations, key = { it.id }) { st ->
-                StationRow(st, s.logos[st.id], selected = st.id == s.currentId, onAir = s.playing && st.id == s.currentId) {
+                StationTile(st, s.logos[st.id], selected = st.id == s.currentId, onAir = s.playing && st.id == s.currentId) {
                     a.tune(st)
                 }
             }
@@ -364,27 +370,38 @@ private fun NowPlayingCard(s: UiState, current: Station?, a: UiActions) {
     }
 }
 
+/** One station in the grid: its logo, a ring in the station colour when tuned in, and its name. */
 @Composable
-private fun StationRow(st: Station, logo: String?, selected: Boolean, onAir: Boolean, onClick: () -> Unit) {
+private fun StationTile(st: Station, logo: String?, selected: Boolean, onAir: Boolean, onClick: () -> Unit) {
     val accent = stationAccent(st.id)
     val container by animateColorAsState(
-        if (selected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface, tween(300), label = "row",
+        if (selected) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface, tween(300), label = "tile",
     )
+    val ring by animateColorAsState(if (selected) accent else Color.Transparent, tween(300), label = "ring")
     Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = container)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            StationBadge(st, logo, 52.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(st.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${st.host} · ${st.tracks.size} songs",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(contentAlignment = Alignment.BottomEnd) {
+                Box(Modifier.border(3.dp, ring, CircleShape).padding(5.dp)) { StationBadge(st, logo, 72.dp) }
+                if (onAir) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xE6101014)).padding(4.dp),
+                    ) { EqualizerBars(accent) }
+                }
             }
-            when {
-                onAir -> EqualizerBars(accent)
-                selected -> Text("PAUSED", style = MaterialTheme.typography.labelSmall, color = accent)
-            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                st.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2,
+            )
+            Text(
+                if (selected && !onAir) "PAUSED" else st.host,
+                style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                color = if (selected && !onAir) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
