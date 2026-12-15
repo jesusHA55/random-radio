@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 120 120">
+<circle cx="60" cy="60" r="58" fill="#101826"/>
+<circle cx="60" cy="60" r="50" fill="none" stroke="#38C6F4" stroke-width="2"/>
+<g fill="#E8EEF5">
+<rect x="34" y="26" width="7" height="7"/><rect x="48" y="26" width="7" height="7"/><rect x="62" y="26" width="7" height="7"/><rect x="76" y="26" width="7" height="7"/>
+<rect x="41" y="33" width="7" height="7"/><rect x="55" y="33" width="7" height="7"/><rect x="69" y="33" width="7" height="7"/><rect x="83" y="33" width="3" height="7"/>
+</g>
+<text x="60" y="66" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-style="italic" font-size="18" fill="#E8EEF5">NIGHT</text>
+<text x="60" y="84" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-style="italic" font-size="18" fill="#38C6F4">STINT</text>
+<text x="60" y="100" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="9" fill="#8FA3B8">FM · LAP 287</text>
+</svg>
