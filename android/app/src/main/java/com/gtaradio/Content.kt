@@ -88,6 +88,10 @@ class Prefs(context: Context) {
     var lastSync: String
         get() = sp.getString("lastSync", "") ?: ""
         set(v) = sp.edit().putString("lastSync", v).apply()
+    /** The station you were last on, so the radio comes back to it even after Android closes it. */
+    var lastStation: String
+        get() = sp.getString("lastStation", "") ?: ""
+        set(v) = sp.edit().putString("lastStation", v).apply()
 }
 
 // ---- Download + local storage of the daily content pack ----

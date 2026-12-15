@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -27,7 +28,10 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 object Library {
     const val ROOT = "root"
@@ -72,12 +76,17 @@ object Library {
 @OptIn(UnstableApi::class)
 class RadioPlayer(
     private val repo: ContentRepository,
+    private val prefs: Prefs,
     private val engine: () -> StationEngine,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var stations: List<Station> = repo.stations()
-    private var index = 0
+    private var index = stations.indexOfFirst { it.id == prefs.lastStation }.coerceAtLeast(0)
     private var playWhenReady = false
     private var now: NowPlaying? = null
+
+    /** When the radio was paused (elapsedRealtime), or null while playing. */
+    var pausedAt: Long? = null
+        private set
 
     fun onNowPlaying(np: NowPlaying) {
         now = np
@@ -123,19 +132,22 @@ class RadioPlayer(
 
     private fun startCurrent() {
         val st = stations.getOrNull(index) ?: return
+        prefs.lastStation = st.id
         now = NowPlaying(st.name, st.host)
         if (engine().currentStationId == st.id) engine().setPlaying(true) else engine().tune(st)
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         this.playWhenReady = playWhenReady
+        pausedAt = if (playWhenReady) null else SystemClock.elapsedRealtime()
         if (playWhenReady) startCurrent() else engine().setPlaying(false)
         return Futures.immediateVoidFuture()
     }
 
     override fun handlePrepare(): ListenableFuture<*> {
+        val currentId = stations.getOrNull(index)?.id ?: prefs.lastStation
         stations = repo.stations()
-        index = index.coerceIn(0, maxOf(0, stations.size - 1))
+        index = stations.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
         return Futures.immediateVoidFuture()
     }
 
@@ -152,6 +164,7 @@ class RadioPlayer(
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
         if (mediaItemIndex in stations.indices && mediaItemIndex != index) {
             index = mediaItemIndex
+            prefs.lastStation = stations[index].id
             now = null
             if (playWhenReady) startCurrent()
         }
@@ -160,6 +173,7 @@ class RadioPlayer(
 
     override fun handleStop(): ListenableFuture<*> {
         playWhenReady = false
+        pausedAt = null
         engine().stop()
         return Futures.immediateVoidFuture()
     }
@@ -192,7 +206,7 @@ class RadioService : MediaLibraryService() {
         repo = ContentRepository(this)
         spotify = SpotifyController(applicationContext)
         clips = ClipPlayer(this)
-        player = RadioPlayer(repo) { engine }
+        player = RadioPlayer(repo, Prefs(this)) { engine }
         engine = StationEngine(scope, repo, spotify, clips) { player.onNowPlaying(it) }
 
         val openApp = PendingIntent.getActivity(
@@ -210,6 +224,25 @@ class RadioService : MediaLibraryService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
+
+    /**
+     * Media3 lets Android close the service as soon as playback pauses, which loses the station and
+     * its place. Stay in the foreground for a while after a pause so play resumes exactly where it was.
+     */
+    @OptIn(UnstableApi::class)
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        val pausedAt = player.pausedAt
+        val recentlyPaused = pausedAt != null && SystemClock.elapsedRealtime() - pausedAt < PAUSE_KEEP_ALIVE_MS
+        super.onUpdateNotification(session, startInForegroundRequired || recentlyPaused)
+        if (recentlyPaused) {
+            keepAliveCheck?.cancel()
+            keepAliveCheck = scope.launch {
+                delay(PAUSE_KEEP_ALIVE_MS - (SystemClock.elapsedRealtime() - pausedAt!!) + 1_000)
+                onUpdateNotification(session, false) // still paused: let Android manage the service again
+            }
+        }
+    }
+    private var keepAliveCheck: Job? = null
 
     override fun onDestroy() {
         engine.stop()
@@ -277,6 +310,7 @@ class RadioService : MediaLibraryService() {
 
     companion object {
         const val ACTION_SKIP = "com.gtaradio.SKIP"
+        const val PAUSE_KEEP_ALIVE_MS = 15 * 60 * 1000L
         val SKIP_COMMAND = SessionCommand(ACTION_SKIP, Bundle.EMPTY)
     }
 }
